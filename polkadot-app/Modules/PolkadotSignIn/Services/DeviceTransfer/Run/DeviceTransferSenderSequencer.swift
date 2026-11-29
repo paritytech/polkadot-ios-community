@@ -46,6 +46,7 @@ final class DeviceTransferSenderSequencer {
     private var phase = Phase.finished
     private var round = Round(cutoff: nil, stateSince: nil, modifiedUpTo: nil, end: 0)
     private var itemCount = 0
+    private var lastPageStamp: UInt64 = 0
 
     init(
         collector: DeviceTransferChangesCollecting,
@@ -90,6 +91,7 @@ private extension DeviceTransferSenderSequencer {
             let end = await currentTimePoint()
             round = Round(cutoff: round.end, stateSince: round.end, modifiedUpTo: end, end: end)
             itemCount = 0
+            lastPageStamp = 0
             phase = .chatState
             return nil
         case .chatState:
@@ -103,7 +105,8 @@ private extension DeviceTransferSenderSequencer {
         case .closing:
             logger.debug("Device transfer round up to \(round.end) carried \(itemCount) item(s)")
             phase = itemCount > 0 ? .nextRound : .finished
-            return .roundClosed(timePoint: round.end)
+            // The first round has no upper bound, so a page can be stamped past the round's end.
+            return .roundClosed(timePoint: max(round.end, lastPageStamp))
         case .finished:
             return nil
         }
@@ -112,6 +115,7 @@ private extension DeviceTransferSenderSequencer {
     func startFirstRound() async throws -> DeviceTransferSenderStep {
         round = await Round(cutoff: round.cutoff, stateSince: nil, modifiedUpTo: nil, end: currentTimePoint())
         itemCount = 0
+        lastPageStamp = 0
         phase = .chatState
 
         let total = try await collector.countChatStateItems(since: nil)
@@ -130,7 +134,14 @@ private extension DeviceTransferSenderSequencer {
         )
 
         phase = page.nextCursor.map { .messages(after: $0) } ?? .coinageState
-        return page.messages.isEmpty ? nil : entitiesStep([.messages(page.messages)])
+
+        guard !page.messages.isEmpty else { return nil }
+
+        // Pages come in modification order, so the last row's time is the point the receiver resumes from;
+        // legacy rows (modifiedAt 0) sort first and carry the round's cutoff instead.
+        lastPageStamp = max(round.timePoint, page.lastModifiedAt ?? 0)
+        itemCount += page.messages.count
+        return .entities([.messages(page.messages)], timePoint: lastPageStamp)
     }
 
     func entitiesStep(_ entities: [Chat.DeviceSyncEntity]) -> DeviceTransferSenderStep? {
