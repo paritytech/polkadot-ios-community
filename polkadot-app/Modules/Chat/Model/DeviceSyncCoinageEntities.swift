@@ -19,6 +19,8 @@ extension Chat {
         /// `partial` is below the message total when only part of it was claimed.
         case claimed(partial: Balance?)
         case failed
+        /// The sender got `amount` back; outgoing only.
+        case reclaimed(amount: Balance)
     }
 
     /// A settled claim or outgoing transfer; the stored message decides which, so one entity serves both.
@@ -54,6 +56,8 @@ extension Chat.DeviceSyncCoinageMessageStatus: ScaleCodable {
             self = try .claimed(partial: ScaleOption<Balance>(scaleDecoder: scaleDecoder).value)
         case 2:
             self = .failed
+        case 3:
+            self = try .reclaimed(amount: Balance(scaleDecoder: scaleDecoder))
         default:
             throw ScaleCodingError.unexpectedDecodedValue
         }
@@ -68,6 +72,9 @@ extension Chat.DeviceSyncCoinageMessageStatus: ScaleCodable {
             try ScaleOption(value: partial).encode(scaleEncoder: scaleEncoder)
         case .failed:
             try UInt8(2).encode(scaleEncoder: scaleEncoder)
+        case let .reclaimed(amount):
+            try UInt8(3).encode(scaleEncoder: scaleEncoder)
+            try amount.encode(scaleEncoder: scaleEncoder)
         }
     }
 }

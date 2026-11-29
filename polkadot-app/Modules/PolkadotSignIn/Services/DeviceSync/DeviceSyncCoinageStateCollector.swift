@@ -100,13 +100,34 @@ private extension DeviceSyncCoinageStateCollector {
                 return nil
             }
 
-            let state = try TransferStateRows.outgoing(from: row)
+            guard let status = try TransferStateRows.outgoing(from: row).syncStatus else {
+                return nil
+            }
 
             return Chat.DeviceSyncCoinageMessageStatusUpdate(
                 chatId: .contact(accountId: peer),
                 messageId: messageId,
-                status: state.status == .claimedFinalized ? .claimed(partial: state.actualValue) : .failed
+                status: status
             )
+        }
+    }
+}
+
+private extension OutgoingTransferState {
+    /// Only terminal rows are collected; a reclaimed row without its amount can't be described and stays local.
+    var syncStatus: Chat.DeviceSyncCoinageMessageStatus? {
+        switch status {
+        case .claimedFinalized: .claimed(partial: actualValue)
+        case .reclaimedFinalized: actualValue.map { .reclaimed(amount: $0) }
+        case .failed: .failed
+        case .sending,
+             .sent,
+             .claimed,
+             .sentFinalized,
+             .unclaimed,
+             .reclaiming,
+             .reclaimed,
+             .reclaimFailed: nil
         }
     }
 }

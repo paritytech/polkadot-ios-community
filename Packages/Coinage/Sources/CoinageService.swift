@@ -24,9 +24,6 @@ public protocol CoinageServicing: Actor {
     /// The Appendix-A derived payment status of coins we handed off.
     nonisolated var transferStatusService: any CoinageTransferStatusServicing { get }
 
-    /// The on-chain status of coins another device handed off.
-    nonisolated var remoteTransferStatusService: any RemoteDeviceTransferStatusServicing { get }
-
     /// The external payment service — exposed for dependency registration.
     /// Lifecycle (setup/throttle) is managed internally by CoinageService.
     nonisolated var externalPaymentService: any ExternalPaymentServicing { get }
@@ -136,7 +133,6 @@ public actor CoinageService {
     public nonisolated let claimCoinsService: any ClaimCoinsServicing
     public nonisolated let reclaimCoinsService: any ReclaimCoinsServicing
     public nonisolated let transferStatusService: any CoinageTransferStatusServicing
-    public nonisolated let remoteTransferStatusService: any RemoteDeviceTransferStatusServicing
 
     // Sync services
     private let coinStateSyncService: CoinStateSyncService
@@ -194,7 +190,6 @@ public actor CoinageService {
         claimCoinsService: any ClaimCoinsServicing,
         reclaimCoinsService: any ReclaimCoinsServicing,
         transferStatusService: any CoinageTransferStatusServicing,
-        remoteTransferStatusService: any RemoteDeviceTransferStatusServicing,
         externalPaymentService: any ExternalPaymentServicing,
         contextLoader: DenominationContextLoaderProtocol,
         coinStateSyncService: CoinStateSyncService,
@@ -237,7 +232,6 @@ public actor CoinageService {
         self.claimCoinsService = claimCoinsService
         self.reclaimCoinsService = reclaimCoinsService
         self.transferStatusService = transferStatusService
-        self.remoteTransferStatusService = remoteTransferStatusService
         self.incomingPaymentService = incomingPaymentService
         self.logger = logger
     }

@@ -32,7 +32,6 @@ final class CoinageTransferMonitor {
     init(
         claimCoinsService: any ClaimCoinsServicing,
         transferStatusService: any CoinageTransferStatusServicing,
-        remoteTransferStatusService: any RemoteDeviceTransferStatusServicing,
         denominationContext: @escaping DenominationContextProvider,
         transferStateStore: any TransferStateStoring,
         storageFacade: StorageFacadeProtocol,
@@ -50,7 +49,6 @@ final class CoinageTransferMonitor {
         )
         outgoing = OutgoingDependencies(
             transferStatusService: transferStatusService,
-            remoteTransferStatusService: remoteTransferStatusService,
             denominationContext: denominationContext,
             transferStateStore: transferStateStore,
             logger: logger,
@@ -223,7 +221,6 @@ private extension CoinageTransferMonitor {
         guard await taskRegistry.contains(messageId) == false else { return }
 
         let memo = content.transferMemo
-        let creationSource = message.creationSource
         let closesAt = Date.fromChatTimestamp(message.timestamp).addingTimeInterval(CoinageConstants.claimWindow)
         let task = Task { [outgoing, taskRegistry, closesAt] in
             defer { Task { await taskRegistry.remove(forMessageId: messageId) } }
@@ -232,20 +229,13 @@ private extension CoinageTransferMonitor {
 
                 outgoing.logger.debug("Processing transfer for message: \(messageId) entries=\(memo.entries.count)")
 
-                switch creationSource {
-                case .localDevice:
-                    let isWindowClosed = await outgoing.timeSource.dateProvider.read() >= closesAt
-                    try await CoinageTransferMonitor.followOutgoing(
-                        outgoing.feed(messageId: messageId, memo: memo, closesAt: closesAt),
-                        context: context,
-                        isWindowClosed: isWindowClosed
-                    )
-                case .deviceSync:
-                    try await CoinageTransferMonitor.followRemoteOutgoing(
-                        outgoing.remoteFeed(messageId: messageId, memo: memo),
-                        context: context
-                    )
-                }
+                // A transferred payment arrives with its coins (`coinsHandedOff`), so it is followed like a local one.
+                let isWindowClosed = await outgoing.timeSource.dateProvider.read() >= closesAt
+                try await CoinageTransferMonitor.followOutgoing(
+                    outgoing.feed(messageId: messageId, memo: memo, closesAt: closesAt),
+                    context: context,
+                    isWindowClosed: isWindowClosed
+                )
             } catch {
                 outgoing.logger.error("Send status monitoring failed for \(messageId): \(error)")
             }
@@ -304,28 +294,6 @@ private extension CoinageTransferMonitor {
             if coinStates.isSettled { break }
         }
     }
-
-    /// A transfer sent from another device has no mint status and no claim window here, so only the
-    /// finalized chain is read.
-    struct RemoteOutgoingFeed {
-        let messageId: Chat.MessageId
-        let statuses: AnyAsyncSequence<[PublicKey: RemoteDeviceTransferCoinState]>
-        let store: any TransferStateStoring
-        let logger: LoggerProtocol
-    }
-
-    static func followRemoteOutgoing(_ feed: RemoteOutgoingFeed, context: DenominationBreakdownContext) async throws {
-        var lastState: OutgoingTransferState?
-        for try await coinStates in feed.statuses {
-            let state = coinStates.outgoingState(context: context)
-            if state != lastState {
-                lastState = state
-                feed.logger.debug("Status=\(state) message=\(feed.messageId)")
-                try await feed.store.updateOutgoing(messageId: feed.messageId, state: state)
-            }
-            if coinStates.isSettled { break }
-        }
-    }
 }
 
 private struct IncomingDependencies {
@@ -338,7 +306,6 @@ private struct IncomingDependencies {
 
 private struct OutgoingDependencies {
     let transferStatusService: any CoinageTransferStatusServicing
-    let remoteTransferStatusService: any RemoteDeviceTransferStatusServicing
     let denominationContext: CoinageTransferMonitor.DenominationContextProvider
     let transferStateStore: any TransferStateStoring
     let logger: LoggerProtocol
@@ -352,15 +319,6 @@ private struct OutgoingDependencies {
                 reclaimGroupId: ChatTransferGroups.reclaim(messageId)
             ),
             windowEvents: timeSource.fires(at: closesAt),
-            store: transferStateStore,
-            logger: logger
-        )
-    }
-
-    func remoteFeed(messageId: Chat.MessageId, memo: TransferMemo) -> CoinageTransferMonitor.RemoteOutgoingFeed {
-        CoinageTransferMonitor.RemoteOutgoingFeed(
-            messageId: messageId,
-            statuses: remoteTransferStatusService.subscribeStatuses(coinKeys: memo.entries),
             store: transferStateStore,
             logger: logger
         )

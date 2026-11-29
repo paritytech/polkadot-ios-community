@@ -82,7 +82,12 @@ extension DeviceSyncCoinageStateApplier: DeviceSyncCoinageStateApplying {
 private extension DeviceSyncCoinageStateApplier {
     func apply(_ update: Chat.DeviceSyncCoinageMessageStatusUpdate) async throws {
         if try await isIncoming(update.messageId) {
-            guard let state = update.incomingState else { return }
+            guard let state = update.incomingState else {
+                if case .reclaimed = update.status {
+                    logger.warning("Reclaim outcome for incoming message \(update.messageId) ignored")
+                }
+                return
+            }
             try await transferStateStore.applySyncedIncoming(messageId: update.messageId, state: state)
         } else {
             guard let state = update.outgoingState else { return }
@@ -126,6 +131,7 @@ private extension Chat.DeviceSyncCoinageMessageStatusUpdate {
         case .none: nil
         case let .claimed(partial): IncomingTransferState(status: .claimedFinalized, actualValue: partial)
         case .failed: IncomingTransferState(status: .failed)
+        case .reclaimed: nil
         }
     }
 
@@ -134,6 +140,7 @@ private extension Chat.DeviceSyncCoinageMessageStatusUpdate {
         case .none: nil
         case let .claimed(partial): OutgoingTransferState(status: .claimedFinalized, actualValue: partial)
         case .failed: OutgoingTransferState(status: .failed)
+        case let .reclaimed(amount): OutgoingTransferState(status: .reclaimedFinalized, actualValue: amount)
         }
     }
 }

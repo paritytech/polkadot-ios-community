@@ -278,11 +278,14 @@ struct CoinageTransferMonitorTests {
         }
     }
 
-    @Test("an outgoing payment follows its reclaim from failure to finality, one row per distinct state")
-    func outgoingFollowsReclaimToFinality() async throws {
+    @Test(
+        "an outgoing payment follows its reclaim from failure to finality, whichever device created it",
+        arguments: [Chat.LocalMessage.CreationSource.localDevice, .deviceSync]
+    )
+    func outgoingFollowsReclaimToFinality(source: Chat.LocalMessage.CreationSource) async throws {
         let world = TransferStateTestWorld()
         try await world.setup()
-        let message = try await world.saveTransfer(.outgoing, totalValue: 10)
+        let message = try await world.saveTransfer(.outgoing, totalValue: 10, creationSource: source)
         let coin = try makeCoin(exponent: 2)
         let statuses = MockCoinageTransferStatusService(snapshots: [
             [coin.publicKey: CoinageTransferState(coin: coin, status: .reclaimFailed)],
@@ -347,40 +350,6 @@ struct CoinageTransferMonitorTests {
             break
         }
     }
-
-    @Test("a transfer sent from another device is followed on chain only, up to the claimed amount")
-    func remoteOutgoingFollowsTheChain() async throws {
-        let world = TransferStateTestWorld()
-        try await world.setup()
-        let message = try await world.saveTransfer(.outgoing, totalValue: 10, creationSource: .deviceSync)
-        let key = Data(repeating: 0x09, count: 32)
-        let remoteStatuses = MockRemoteDeviceTransferStatusService(snapshots: [
-            [key: .notSeen],
-            [key: .onChain(exponent: 2)],
-            [key: .gone(exponent: 2)]
-        ])
-        let statuses = MockCoinageTransferStatusService(snapshots: [])
-        let states = world.stateStream(of: message.messageId)
-
-        let monitor = makeMonitor(world: world, statuses: statuses, remoteStatuses: remoteStatuses)
-        await monitor.setup()
-        defer { Task { await monitor.throttle() } }
-
-        let claimedValue = context.valueInPlanks(for: 2)
-        let seen = try await states.collect {
-            $0 == .outgoing(.init(status: .claimedFinalized, actualValue: claimedValue))
-        }
-        let distinct = seen.enumerated().filter { $0.offset == 0 || seen[$0.offset - 1] != $0.element }.map(\.element)
-
-        #expect(distinct == [
-            nil,
-            .outgoing(.init(status: .sending)),
-            .outgoing(.init(status: .sentFinalized)),
-            .outgoing(.init(status: .claimedFinalized, actualValue: claimedValue))
-        ])
-        #expect(remoteStatuses.subscriptions.count == 1)
-        #expect(statuses.subscriptions.isEmpty)
-    }
 }
 
 private extension CoinageTransferMonitorTests {
@@ -393,7 +362,6 @@ private extension CoinageTransferMonitorTests {
         world: TransferStateTestWorld,
         claims: MockClaimCoinsService = MockClaimCoinsService(detections: []),
         statuses: MockCoinageTransferStatusService = MockCoinageTransferStatusService(snapshots: []),
-        remoteStatuses: MockRemoteDeviceTransferStatusService = MockRemoteDeviceTransferStatusService(snapshots: []),
         store: (any TransferStateStoring)? = nil,
         timeSource: TimeSource = TimeSource(clock: ManualClock(), dateProvider: MockDateProvider(now: Date())),
         logger: MockLogger = MockLogger()
@@ -401,7 +369,6 @@ private extension CoinageTransferMonitorTests {
         CoinageTransferMonitor(
             claimCoinsService: claims,
             transferStatusService: statuses,
-            remoteTransferStatusService: remoteStatuses,
             denominationContext: { [context] in context },
             transferStateStore: store ?? world.store,
             storageFacade: world.facade,

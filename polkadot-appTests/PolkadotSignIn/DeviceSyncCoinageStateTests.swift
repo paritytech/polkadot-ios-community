@@ -115,11 +115,16 @@ struct DeviceSyncCoinageStateTests {
     @Test("Settled outgoing transfers reach the new phone with their amount; one still sending doesn't")
     func settledOutgoingStatesTravel() async throws {
         let claimed = try await saveOutgoingTransfer(totalValue: 10)
+        let reclaimed = try await saveOutgoingTransfer(totalValue: 9)
         let failed = try await saveOutgoingTransfer(totalValue: 5)
         let sending = try await saveOutgoingTransfer(totalValue: 7)
         try await sender.store.updateOutgoing(
             messageId: claimed.messageId,
             state: OutgoingTransferState(status: .claimedFinalized, actualValue: 8)
+        )
+        try await sender.store.updateOutgoing(
+            messageId: reclaimed.messageId,
+            state: OutgoingTransferState(status: .reclaimedFinalized, actualValue: 4)
         )
         try await sender.store.updateOutgoing(
             messageId: failed.messageId,
@@ -132,9 +137,25 @@ struct DeviceSyncCoinageStateTests {
         #expect(try await receiver.transfer(claimed.messageId)?.state == .outgoing(
             OutgoingTransferState(status: .claimedFinalized, actualValue: 8)
         ))
+        #expect(try await receiver.transfer(reclaimed.messageId)?.state == .outgoing(
+            OutgoingTransferState(status: .reclaimedFinalized, actualValue: 4)
+        ))
         #expect(try await receiver.transfer(failed.messageId)?
             .state == .outgoing(OutgoingTransferState(status: .failed)))
         #expect(try await receiver.transfer(sending.messageId)?.state == nil)
+    }
+
+    @Test("A reclaimed transfer without its amount stays on the old phone")
+    func reclaimedWithoutAmountStaysLocal() async throws {
+        let reclaimed = try await saveOutgoingTransfer(totalValue: 9)
+        try await sender.store.updateOutgoing(
+            messageId: reclaimed.messageId,
+            state: OutgoingTransferState(status: .reclaimedFinalized)
+        )
+
+        try await transfer(after: nil)
+
+        #expect(try await receiver.transfer(reclaimed.messageId)?.state == nil)
     }
 
     @Test("An outgoing state that arrives before its message is held back and applies once the message is stored")
