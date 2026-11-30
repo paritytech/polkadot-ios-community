@@ -21,6 +21,7 @@ final class SearchAccountInteractor {
     private let logger: LoggerProtocol
     private let chainAsset: ChainAsset
     private let fundingDomainProvider: FundingDomainProviding
+    private let contactsStorage: ContactsLocalStorageServicing
     private let stateLock: OSAllocatedUnfairLock<State>
 
     private static let maximumPrefixCount = 32
@@ -35,13 +36,15 @@ final class SearchAccountInteractor {
         chatOpenResolver: ChatOpenModelResolving,
         chainAsset: ChainAsset,
         logger: LoggerProtocol,
-        fundingDomainProvider: FundingDomainProviding
+        fundingDomainProvider: FundingDomainProviding,
+        contactsStorage: ContactsLocalStorageServicing
     ) {
         self.accountSearching = accountSearching
         self.chatOpenResolver = chatOpenResolver
         self.chainAsset = chainAsset
         self.logger = logger
         self.fundingDomainProvider = fundingDomainProvider
+        self.contactsStorage = contactsStorage
         stateLock = OSAllocatedUnfairLock(initialState: State())
     }
 
@@ -159,7 +162,8 @@ private extension SearchAccountInteractor {
             do {
                 for try await sections in accountSearching.searchPhases(query: nil) {
                     guard !Task.isCancelled else { return }
-                    emit(.result(makeResult(from: sections)), for: nil)
+                    let result = await makeResult(from: sections)
+                    emit(.result(result), for: nil)
                 }
             } catch {
                 logger.error("Load idle state failed: \(error)")
@@ -199,7 +203,8 @@ private extension SearchAccountInteractor {
         case .waiting:
             emit(.waiting, for: query)
         case let .result(.success(sections)):
-            emit(.result(makeResult(from: sections)), for: query)
+            let result = await makeResult(from: sections)
+            emit(.result(result), for: query)
         case let .result(.failure(error)):
             logger.error("Search failed: \(error)")
             await presenter?.didReceiveSearchError(message: error.localizedDescription)
@@ -207,7 +212,7 @@ private extension SearchAccountInteractor {
         }
     }
 
-    func makeResult(from sections: SearchAccountSections) -> SearchAccountResult {
+    func makeResult(from sections: SearchAccountSections) async -> SearchAccountResult {
         let globalContacts = sections.global.rows.compactMap { row -> (AccountId, Chat.RemoteContact)? in
             switch row.payload {
             case let .remote(contact): (row.accountId, contact)
@@ -219,11 +224,37 @@ private extension SearchAccountInteractor {
             state.globalContacts = Dictionary(uniqueKeysWithValues: globalContacts)
         }
 
-        return SearchAccountResult(
+        return await SearchAccountResult(
             recent: sections.recent.map(\.payload),
             contacts: mapToContacts(sections.contacts),
-            global: sections.global.map(mapToContacts)
+            global: sections.global.map(mapToContacts),
+            recentPeerLeftAccountIds: recentPeerLeftAccountIds(in: sections)
         )
+    }
+
+    func recentPeerLeftAccountIds(in sections: SearchAccountSections) async -> Set<AccountId> {
+        var leftAccountIds = Set<AccountId>()
+
+        for row in sections.recent {
+            let accountId = row.payload.recentContact.accountID
+
+            if await isPeerLeft(accountId: accountId) {
+                leftAccountIds.insert(accountId)
+            }
+        }
+
+        return leftAccountIds
+    }
+
+    /// A failed lookup is logged and treated as not left, so the row stays selectable.
+    func isPeerLeft(accountId: AccountId) async -> Bool {
+        do {
+            let contact = try await contactsStorage.getContact(by: accountId).asyncExecute()
+            return contact?.isPeerLeft == true
+        } catch {
+            logger.error("Peer-left lookup failed: \(error)")
+            return false
+        }
     }
 
     func mapToContacts(_ rows: [SearchRow<ContactSearchPayload>]) -> [SearchAccountResult.Contact] {
@@ -231,7 +262,9 @@ private extension SearchAccountInteractor {
             guard let address = try? row.accountId.toAddress(using: chainAsset.chain.chainFormat) else {
                 return nil
             }
-            return SearchAccountResult.Contact(username: row.username?.value, address: address)
+            let isPeerLeft = if case let .local(contact) = row.payload { contact.isPeerLeft } else { false }
+
+            return SearchAccountResult.Contact(username: row.username?.value, address: address, isPeerLeft: isPeerLeft)
         }
     }
 

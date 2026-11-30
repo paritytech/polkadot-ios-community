@@ -2925,6 +2925,18 @@
         }
       }
     },
+    "searchAccount.peerLeft.subtitle" : {
+      "comment" : "Subtitle on a wallet send row whose chat the peer left; the row is disabled",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left the chat"
+          }
+        }
+      }
+    },
     "searchAccount.selfTransfer.subtitle" : {
       "extractionState" : "manual",
       "localizations" : {
