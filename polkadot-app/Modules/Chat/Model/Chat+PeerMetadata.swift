@@ -12,6 +12,7 @@ extension Chat {
         case outgoingRequest
         case cancelledRequest
         case blockedUser
+        case peerLeft
         case empty
 
         var isInputField: Bool {
