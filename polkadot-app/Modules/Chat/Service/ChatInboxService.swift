@@ -6,10 +6,34 @@ protocol ChatInboxServicing: AnyObject {
     func handleIncomingMessages(
         messages: [Chat.RemoteMessage],
         from contact: Chat.Contact,
+        placement: IncomingMessagePlacement,
         completion: @escaping (MessageExchange.ResponseCode) -> Void
     )
 
     func setupCallCoordinator(_ callCoordinator: CallCoordinating)
+}
+
+enum ChatInboxError: Error {
+    case rejected(MessageExchange.ResponseCode)
+}
+
+extension ChatInboxServicing {
+    /// Returns once the batch is persisted; a rejected batch throws so the caller never acks it.
+    func handleIncomingMessages(
+        _ messages: [Chat.RemoteMessage],
+        from contact: Chat.Contact,
+        placement: IncomingMessagePlacement
+    ) async throws {
+        let code = await withCheckedContinuation { continuation in
+            handleIncomingMessages(messages: messages, from: contact, placement: placement) { code in
+                continuation.resume(returning: code)
+            }
+        }
+
+        guard case .success = code else {
+            throw ChatInboxError.rejected(code)
+        }
+    }
 }
 
 final class ChatInboxService {
@@ -44,6 +68,7 @@ extension ChatInboxService: ChatInboxServicing {
     func handleIncomingMessages(
         messages: [Chat.RemoteMessage],
         from contact: Chat.Contact,
+        placement: IncomingMessagePlacement,
         completion: @escaping (MessageExchange.ResponseCode) -> Void
     ) {
         workQueue.async { [weak self] in
@@ -72,10 +97,11 @@ extension ChatInboxService: ChatInboxServicing {
                 )
             }
 
-            if !localMessages.isEmpty {
-                handleLocalMessages(localMessages, completion: completion)
-            } else {
+            // An expanded batch with nothing to persist still has to flag its container.
+            if localMessages.isEmpty, case .latest = placement {
                 completion(.success)
+            } else {
+                handleLocalMessages(localMessages, placement: placement, completion: completion)
             }
 
             incomingMessageProcessor.process(messages: messages, from: contact)
@@ -98,9 +124,16 @@ private extension ChatInboxService {
 
     func handleLocalMessages(
         _ messages: [Chat.LocalMessage],
+        placement: IncomingMessagePlacement,
         completion: @escaping (MessageExchange.ResponseCode) -> Void
     ) {
-        let operation = messagesStorageService.insertOrUpdate(messages)
+        let operation =
+            switch placement {
+            case .latest:
+                messagesStorageService.insertOrUpdate(messages)
+            case let .inPlaceOf(compacted):
+                messagesStorageService.insertExpanded(from: compacted, messages: messages)
+            }
 
         execute(
             operation: operation,

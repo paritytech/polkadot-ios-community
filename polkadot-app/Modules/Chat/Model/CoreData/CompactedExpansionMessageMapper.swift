@@ -3,10 +3,12 @@ import CoreData
 import Operation_iOS
 import SubstrateSdk
 
+/// Persists the messages expanded from a compacted container at the container's position and
+/// flags the container as expanded in the same transaction.
 final class CompactedExpansionMessageMapper {
     struct Model: Identifiable {
         let compactedMessage: Chat.LocalMessage
-        let expandedMessages: [Chat.RemoteMessage]
+        let expandedMessages: [Chat.LocalMessage]
 
         var identifier: String { compactedMessage.messageId }
     }
@@ -41,25 +43,17 @@ extension CompactedExpansionMessageMapper: CoreDataMapperProtocol {
 
         let expandedMessageMapper = ChatMessageEntityMapper()
 
-        for remoteMessage in model.expandedMessages {
-            if let localMessage = Chat.LocalMessage(
-                remote: remoteMessage,
-                creationSource: .localDevice,
-                status: .incoming(.new),
-                chatId: model.compactedMessage.chatId,
-                origin: model.compactedMessage.origin
-            ) {
-                let expandedEntity: CDChatMessage = try context.first(
-                    for: .chatMessage(with: remoteMessage.messageId)
-                ) ?? context.insertNew(CDChatMessage.self)
+        for localMessage in model.expandedMessages {
+            let expandedEntity: CDChatMessage = try context.first(
+                for: .chatMessage(with: localMessage.messageId)
+            ) ?? context.insertNew(CDChatMessage.self)
 
-                try expandedMessageMapper.populate(
-                    entity: expandedEntity,
-                    from: localMessage,
-                    inheritingOrder: entity.order,
-                    using: context
-                )
-            }
+            try expandedMessageMapper.populate(
+                entity: expandedEntity,
+                from: localMessage,
+                inheritingOrder: entity.order,
+                using: context
+            )
         }
     }
 }
