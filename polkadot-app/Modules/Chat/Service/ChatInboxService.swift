@@ -96,12 +96,7 @@ extension ChatInboxService: ChatInboxServicing {
                 )
             }
 
-            // An expanded batch with nothing to persist still has to flag its container.
-            if localMessages.isEmpty, case .latest = placement {
-                completion(.success)
-            } else {
-                handleLocalMessages(localMessages, placement: placement, completion: completion)
-            }
+            handleLocalMessages(localMessages, placement: placement, completion: completion)
 
             incomingMessageProcessor.process(messages: messages, from: contact)
         }
@@ -126,13 +121,20 @@ private extension ChatInboxService {
         placement: IncomingMessagePlacement,
         completion: @escaping (MessageExchange.ResponseCode) -> Void
     ) {
-        let operation =
-            switch placement {
-            case .latest:
-                messagesStorageService.insertOrUpdate(messages)
-            case let .inPlaceOf(compacted):
-                messagesStorageService.insertExpanded(from: compacted, messages: messages)
+        let operation: BaseOperation<Void>
+
+        switch placement {
+        case .latest:
+            guard !messages.isEmpty else {
+                completion(.success)
+                return
             }
+
+            operation = messagesStorageService.insertOrUpdate(messages)
+        case let .inPlaceOf(compacted):
+            // An empty batch still has to flag its container as expanded.
+            operation = messagesStorageService.insertExpanded(from: compacted, messages: messages)
+        }
 
         execute(
             operation: operation,
