@@ -30,6 +30,10 @@ extension Chat {
         let icon: Icon
         let input: PeerMetadataInput
         let moreActions: [Chat.PeerAction]
+
+        var canCall: Bool {
+            moreActions.contains(.audioCall) || moreActions.contains(.videoCall)
+        }
     }
 }
 
