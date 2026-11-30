@@ -20,17 +20,21 @@ final class DeviceSyncChatStateApplier {
     private let databaseService: CoreDataServiceProtocol
     private let remoteContactResolver: RemoteContactResolving
     private let tldProvider: DotNsTldProviding
+    private let orderAllocator: (any ChatMessageOrderAllocating)?
     private let logger: LoggerProtocol
 
+    /// `orderAllocator` is set by device transfer only: request messages then keep the sender's order.
     init(
         databaseService: CoreDataServiceProtocol,
         remoteContactResolver: RemoteContactResolving,
         tldProvider: DotNsTldProviding,
+        orderAllocator: (any ChatMessageOrderAllocating)? = nil,
         logger: LoggerProtocol
     ) {
         self.databaseService = databaseService
         self.remoteContactResolver = remoteContactResolver
         self.tldProvider = tldProvider
+        self.orderAllocator = orderAllocator
         self.logger = logger
     }
 }
@@ -101,8 +105,12 @@ extension DeviceSyncChatStateApplier: DeviceSyncChatStateApplying {
     }
 
     func applyOutgoingRequests(_ requests: [Chat.DeviceSyncOutgoingChatRequest]) async throws {
-        for request in requests where request.status == .pending {
-            try await applyPendingOutgoing(request)
+        for request in requests {
+            switch request.status {
+            case .pending: try await applyPendingOutgoing(request)
+            case .accepted: try await applyAcceptedOutgoing(request)
+            case .cancelled: continue
+            }
         }
     }
 
@@ -134,6 +142,8 @@ private extension DeviceSyncChatStateApplier {
     /// Rows without a contact link, so discovery skips the request when its statement is found again. A local
     /// request still linked to its contact belongs to the local accept or decline flow and is left as it is.
     func upsertIncomingRows(_ rows: [Chat.DeviceSyncIncomingChatRequest]) async throws {
+        let orderAllocator = orderAllocator
+
         try await databaseService.performWrite { context in
             for row in rows {
                 let existing: CDChatRequest? = try context.first(for: .chatRequestById(row.requestId))
@@ -145,7 +155,56 @@ private extension DeviceSyncChatStateApplier {
                 entity.status = row.status.localStatus.rawValue
                 entity.contactId = row.peer.toHex()
                 entity.timestamp = Int64(bitPattern: row.timestamp)
+                try Self.linkIncomingMessage(to: entity, from: row, orderAllocator: orderAllocator, in: context)
             }
+        }
+    }
+
+    /// Request content never travels on the messages channel, so the message is rebuilt from the row here.
+    static func linkIncomingMessage(
+        to entity: CDChatRequest,
+        from row: Chat.DeviceSyncIncomingChatRequest,
+        orderAllocator: (any ChatMessageOrderAllocating)?,
+        in context: NSManagedObjectContext
+    ) throws {
+        guard entity.message == nil else { return }
+
+        if let existing: CDChatMessage = try context.first(for: .chatMessage(with: row.requestId)) {
+            entity.message = existing
+        } else if let content = row.content {
+            entity.message = try context.setupSyncedIncomingRequestMessage(
+                row,
+                content: content,
+                orderAllocator: orderAllocator
+            )
+        }
+    }
+
+    /// Unlinked from the contact, as the old phone holds it, so it reads back as accepted; without the peer's chat
+    /// nothing is written, since a bare outgoing row would read back as cancelled.
+    func applyAcceptedOutgoing(_ request: Chat.DeviceSyncOutgoingChatRequest) async throws {
+        let orderAllocator = orderAllocator
+        let logger = logger
+
+        try await databaseService.performWrite { context in
+            let existing: CDChatRequest? = try context.first(for: .chatRequestById(request.requestId))
+
+            guard existing?.contact == nil else { return }
+
+            let message: CDChatMessage? = try context.first(for: .chatMessage(with: request.requestId))
+                ?? context.setupSyncedOutgoingRequestMessage(request, orderAllocator: orderAllocator)
+
+            guard let message else {
+                logger.debug("No chat for a synced accepted outgoing request, skipping")
+                return
+            }
+
+            let entity = try existing ?? context.insertNew(CDChatRequest.self)
+            entity.identifier = request.requestId
+            entity.status = Chat.RequestStatus.outgoing(.pending).rawValue
+            entity.contactId = request.peer.toHex()
+            entity.timestamp = Int64(bitPattern: request.timestamp)
+            entity.message = message
         }
     }
 

@@ -164,6 +164,7 @@ private extension DeviceTransferServicesFactory {
                 databaseService: facade.databaseService,
                 remoteContactResolver: remoteContactResolver,
                 tldProvider: DotNsTldProviderFacade.shared,
+                orderAllocator: FileChatMessageOrderAllocator.shared,
                 logger: logger
             ),
             coinageStateApplier: DeviceSyncCoinageStateApplier(

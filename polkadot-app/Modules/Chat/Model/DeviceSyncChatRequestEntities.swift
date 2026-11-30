@@ -15,15 +15,15 @@ extension Chat {
         case declined = 2
     }
 
-    /// `requestId` is the request message's `messageId`; `peer` is the requester's identity account.
+    /// `requestId` is the request message's `messageId`; `peer` is the requester's identity account. `content` is
+    /// absent for a declined request: declining deletes the chat with its message.
     struct DeviceSyncIncomingChatRequest: Equatable {
         let requestId: String
         let peer: Data
         let timestamp: UInt64
         let status: DeviceSyncIncomingRequestStatus
-        let peerDevice: DeviceSyncWireDevice?
-        let pushToken: RemoteTokenContent?
-        let welcomeMessage: ChatRemoteMessageContent.RichText?
+        let content: VersionedRequestContent?
+        let order: UInt64
     }
 
     struct DeviceSyncIncomingRequestStatusUpdate: Equatable {
@@ -45,6 +45,7 @@ extension Chat {
         let timestamp: UInt64
         let status: DeviceSyncOutgoingRequestStatus
         let content: VersionedRequestContent
+        let order: UInt64
     }
 
     struct DeviceSyncOutgoingRequestStatusUpdate: Equatable {
@@ -86,9 +87,8 @@ extension Chat.DeviceSyncIncomingChatRequest: ScaleCodable {
         peer = try scaleDecoder.readAndConfirm(count: Chat.DeviceSyncWireMessage.peerIdLength)
         timestamp = try UInt64(scaleDecoder: scaleDecoder)
         status = try Chat.DeviceSyncIncomingRequestStatus(scaleDecoder: scaleDecoder)
-        peerDevice = try ScaleOption<Chat.DeviceSyncWireDevice>(scaleDecoder: scaleDecoder).value
-        pushToken = try ScaleOption<Chat.RemoteTokenContent>(scaleDecoder: scaleDecoder).value
-        welcomeMessage = try ScaleOption<ChatRemoteMessageContent.RichText>(scaleDecoder: scaleDecoder).value
+        content = try ScaleOption<Chat.VersionedRequestContent>(scaleDecoder: scaleDecoder).value
+        order = try UInt64(scaleDecoder: scaleDecoder)
     }
 
     func encode(scaleEncoder: any ScaleEncoding) throws {
@@ -96,9 +96,8 @@ extension Chat.DeviceSyncIncomingChatRequest: ScaleCodable {
         scaleEncoder.appendRaw(data: peer)
         try timestamp.encode(scaleEncoder: scaleEncoder)
         try status.encode(scaleEncoder: scaleEncoder)
-        try ScaleOption(value: peerDevice).encode(scaleEncoder: scaleEncoder)
-        try ScaleOption(value: pushToken).encode(scaleEncoder: scaleEncoder)
-        try ScaleOption(value: welcomeMessage).encode(scaleEncoder: scaleEncoder)
+        try ScaleOption(value: content).encode(scaleEncoder: scaleEncoder)
+        try order.encode(scaleEncoder: scaleEncoder)
     }
 }
 
@@ -134,6 +133,7 @@ extension Chat.DeviceSyncOutgoingChatRequest: ScaleCodable {
         timestamp = try UInt64(scaleDecoder: scaleDecoder)
         status = try Chat.DeviceSyncOutgoingRequestStatus(scaleDecoder: scaleDecoder)
         content = try Chat.VersionedRequestContent(scaleDecoder: scaleDecoder)
+        order = try UInt64(scaleDecoder: scaleDecoder)
     }
 
     func encode(scaleEncoder: any ScaleEncoding) throws {
@@ -142,6 +142,7 @@ extension Chat.DeviceSyncOutgoingChatRequest: ScaleCodable {
         try timestamp.encode(scaleEncoder: scaleEncoder)
         try status.encode(scaleEncoder: scaleEncoder)
         try content.encode(scaleEncoder: scaleEncoder)
+        try order.encode(scaleEncoder: scaleEncoder)
     }
 }
 

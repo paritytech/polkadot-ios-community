@@ -38,6 +38,77 @@ struct DeviceSyncChatStateTests {
         #expect(try await store.fetchByRequestId("undecided") == nil)
     }
 
+    @Test(
+        "An accepted request's message reaches the chat with its exact content and the sender's order, linked to its row"
+    )
+    func acceptedRequestMessageReachesTheChat() async throws {
+        let content = Chat.VersionedRequestContent.v2Welcome("hello", peer: peer)
+        try await insertContact(in: sender)
+        try await insertChat(in: sender)
+        try await insertAcceptedRequest("accepted", content: content, order: 42, in: sender)
+        try await insertContact(in: receiver)
+        try await insertChat(in: receiver)
+
+        try await transfer(after: nil, orderAllocator: InMemoryChatMessageOrderAllocator())
+
+        let message = try #require(await storedMessage("accepted", in: receiver))
+        #expect(message.content == .versionedChatRequest(content))
+        #expect(message.order == 42)
+        #expect(message.creationSource == .deviceSync)
+        #expect(message.status == .incoming(.seen))
+        #expect(try await linkedMessageId(ofRequest: "accepted", in: receiver) == "accepted")
+    }
+
+    @Test("Device sync places the request message locally instead of taking the sender's order")
+    func syncPlacesTheRequestMessageLocally() async throws {
+        try await insertContact(in: sender)
+        try await insertChat(in: sender)
+        try await insertAcceptedRequest("accepted", content: .welcome("hello"), order: 42, in: sender)
+        try await insertContact(in: receiver)
+        try await insertChat(in: receiver)
+        try await insertTextMessage("later", timestamp: 5_000, in: receiver)
+
+        try await transfer(after: nil)
+
+        let message = try #require(await storedMessage("accepted", in: receiver))
+        let later = try #require(await storedMessage("later", in: receiver))
+        #expect(message.order != 42)
+        #expect(message.order < later.order)
+    }
+
+    @Test("An accepted outgoing request reaches the new phone with its message and reads back as accepted")
+    func acceptedOutgoingRequestMessageReachesTheChat() async throws {
+        let content = Chat.VersionedRequestContent.welcome("hi there")
+        try await insertContact(in: sender)
+        try await insertChat(in: sender)
+        try await insertAcceptedOutgoingRequest("outgoing", content: content, order: 7, in: sender)
+        try await insertContact(in: receiver)
+        try await insertChat(in: receiver)
+
+        try await transfer(after: nil, orderAllocator: InMemoryChatMessageOrderAllocator())
+
+        let message = try #require(await storedMessage("outgoing", in: receiver))
+        #expect(message.content == .versionedChatRequest(content))
+        #expect(message.status == .outgoing(.delivered))
+        #expect(message.order == 7)
+        #expect(try await linkedMessageId(ofRequest: "outgoing", in: receiver) == "outgoing")
+        let recollected = try await DeviceSyncChatStateCollector(databaseService: receiver.databaseService)
+            .collect(after: nil)
+        #expect(recollected.outgoingRequestStatus(of: "outgoing") == .accepted)
+    }
+
+    @Test("A synced request whose peer has no chat yet keeps only its row")
+    func requestWithoutChatStaysBare() async throws {
+        try await insertContact(in: sender)
+        try await insertChat(in: sender)
+        try await insertAcceptedRequest("accepted", content: .welcome("hello"), order: 42, in: sender)
+
+        try await transfer(after: nil)
+
+        #expect(try await makeRequestStoreService().fetchByRequestId("accepted") != nil)
+        #expect(try await storedMessage("accepted", in: receiver) == nil)
+    }
+
     @Test("A blocked contact stays blocked on the new phone")
     func blockedContactStaysBlocked() async throws {
         try await insertContact(in: sender)
@@ -231,10 +302,10 @@ private extension DeviceSyncChatStateTests {
         )
     }
 
-    func transfer(after cutoff: Date?) async throws {
+    func transfer(after cutoff: Date?, orderAllocator: (any ChatMessageOrderAllocating)? = nil) async throws {
         let entities = try await DeviceSyncChatStateCollector(databaseService: sender.databaseService)
             .collect(after: cutoff)
-        let applier = makeApplier()
+        let applier = makeApplier(orderAllocator: orderAllocator)
 
         for sentEntity in entities {
             let entity = try Chat.DeviceSyncEntity(scaleDecoder: ScaleDecoder(data: sentEntity.scaleEncoded()))
@@ -251,17 +322,81 @@ private extension DeviceSyncChatStateTests {
         }
     }
 
-    func makeApplier() -> DeviceSyncChatStateApplier {
+    func makeApplier(orderAllocator: (any ChatMessageOrderAllocating)? = nil) -> DeviceSyncChatStateApplier {
         DeviceSyncChatStateApplier(
             databaseService: receiver.databaseService,
             remoteContactResolver: MockRemoteContactResolver(result: .success(remoteContact)),
             tldProvider: StubDotNsTldProvider(tld: "dot"),
+            orderAllocator: orderAllocator,
             logger: MockLogger()
         )
     }
 
     func ownKeyId() -> Chat.Contact.Own {
         Chat.Contact.Own(signKeyId: "//wallet//main", encryptionKeyId: "main")
+    }
+
+    func insertChat(in facade: UserDataStorageTestFacade) async throws {
+        let contact = Chat.Contact(remoteContact: remoteContact, ownKeyId: ownKeyId())
+        try await ChatRepositoryFactory(storageFacade: facade)
+            .createRepository(forFilter: nil)
+            .saveOperation({ [Chat.LocalModel.newChatWithContact(contact)] }, { [] })
+            .asyncExecute()
+    }
+
+    func insertAcceptedRequest(
+        _ requestId: String,
+        content: Chat.VersionedRequestContent,
+        order: Int64,
+        in facade: UserDataStorageTestFacade
+    ) async throws {
+        try await facade.databaseService.performWrite { [peer] context in
+            try context.insertAcceptedIncomingRequest(requestId, content: content, peer: peer, order: order)
+        }
+    }
+
+    func insertAcceptedOutgoingRequest(
+        _ requestId: String,
+        content: Chat.VersionedRequestContent,
+        order: Int64,
+        in facade: UserDataStorageTestFacade
+    ) async throws {
+        try await facade.databaseService.performWrite { [peer] context in
+            try context.insertAcceptedOutgoingRequest(requestId, content: content, peer: peer, order: order)
+        }
+    }
+
+    func insertTextMessage(_ messageId: String, timestamp: UInt64, in facade: UserDataStorageTestFacade) async throws {
+        let message = Chat.LocalMessage(
+            messageId: messageId,
+            chatId: .person(peer),
+            origin: .contact(peer),
+            creationSource: .localDevice,
+            status: .incoming(.seen),
+            timestamp: timestamp,
+            content: .text(messageId),
+            reactions: [],
+            compactionId: nil,
+            relatedMessages: []
+        )
+        let mapper = ChatMessageEntityMapper(orderAllocator: InMemoryChatMessageOrderAllocator())
+        try await facade.createRepository(mapper: AnyCoreDataMapper(mapper))
+            .saveOperation({ [message] }, { [] })
+            .asyncExecute()
+    }
+
+    func storedMessage(_ messageId: String, in facade: UserDataStorageTestFacade) async throws -> Chat.LocalMessage? {
+        try await facade.databaseService.performRead { context in
+            let entity: CDChatMessage? = try context.first(for: .chatMessage(with: messageId))
+            return try entity.map { try ChatMessageEntityMapper().transform(entity: $0) }
+        }
+    }
+
+    func linkedMessageId(ofRequest requestId: String, in facade: UserDataStorageTestFacade) async throws -> String? {
+        try await facade.databaseService.performRead { context in
+            let request: CDChatRequest? = try context.first(for: .chatRequestById(requestId))
+            return request?.message?.messageId
+        }
     }
 
     func insertContact(in facade: UserDataStorageTestFacade) async throws {
@@ -320,5 +455,16 @@ private extension DeviceSyncChatStateTests {
             ),
             deviceEncryptionKeyManager: StubDeviceEncryptionKeyManager()
         )
+    }
+}
+
+private extension [Chat.DeviceSyncEntity] {
+    func outgoingRequestStatus(of requestId: String) -> Chat.DeviceSyncOutgoingRequestStatus? {
+        for case let .outgoingRequestsAdded(requests) in self {
+            if let request = requests.first(where: { $0.requestId == requestId }) {
+                return request.status
+            }
+        }
+        return nil
     }
 }

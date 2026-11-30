@@ -100,7 +100,7 @@ private extension DeviceSyncChatStateCollector {
         // Sent whole even when only the status changed: the receiver may not have the request yet, and a row
         // without its peer would break discovery's lookup by request id.
         try fetch(CDChatRequest.self, matching: incomingPredicate(after: cutoff), in: context)
-            .compactMap { try makeIncomingRequest(from: $0, in: context) }
+            .compactMap { try makeIncomingRequest(from: $0) }
     }
 
     static func collectOutgoingRequests(
@@ -114,20 +114,23 @@ private extension DeviceSyncChatStateCollector {
             guard let requestId = request.identifier else { continue }
             let status = try request.outgoingWireStatus(in: context)
 
-            if status == .pending, let pending = try makeOutgoingRequest(from: request) {
-                added.append(pending)
-            } else if cutoff != nil, status != .pending {
+            switch status {
+            case .pending,
+                 .accepted:
+                if let outgoing = try makeOutgoingRequest(from: request, status: status) {
+                    added.append(outgoing)
+                }
+            case .cancelled where cutoff != nil:
                 updated.append(Chat.DeviceSyncOutgoingRequestStatusUpdate(requestId: requestId, status: status))
+            case .cancelled:
+                break
             }
         }
 
         return (added, updated)
     }
 
-    static func makeIncomingRequest(
-        from request: CDChatRequest,
-        in context: NSManagedObjectContext
-    ) throws -> Chat.DeviceSyncIncomingChatRequest? {
+    static func makeIncomingRequest(from request: CDChatRequest) throws -> Chat.DeviceSyncIncomingChatRequest? {
         guard
             let requestId = request.identifier,
             let peer = try? request.contactId?.fromHex(),
@@ -136,27 +139,25 @@ private extension DeviceSyncChatStateCollector {
             return nil
         }
 
-        let content = request.message.flatMap { try? $0.requestContent() }?.ensureV1()
-        let peerDevice: CDChatRequestPeerDevice? = try context.first(
-            for: NSPredicate(format: "%K == %@", #keyPath(CDChatRequestPeerDevice.requestId), requestId)
-        )
-
-        return Chat.DeviceSyncIncomingChatRequest(
+        return try Chat.DeviceSyncIncomingChatRequest(
             requestId: requestId,
             peer: peer,
             timestamp: UInt64(bitPattern: request.timestamp),
             status: status,
-            peerDevice: peerDevice?.wireDevice(lastUpdate: UInt64(bitPattern: request.timestamp)),
-            pushToken: content?.pushToken,
-            welcomeMessage: content?.welcomeMessage
+            content: request.message?.requestContent(),
+            order: request.message.map { UInt64(bitPattern: $0.order) } ?? 0
         )
     }
 
-    static func makeOutgoingRequest(from request: CDChatRequest) throws -> Chat.DeviceSyncOutgoingChatRequest? {
+    static func makeOutgoingRequest(
+        from request: CDChatRequest,
+        status: Chat.DeviceSyncOutgoingRequestStatus
+    ) throws -> Chat.DeviceSyncOutgoingChatRequest? {
         guard
             let requestId = request.identifier,
             let peer = try? request.contactId?.fromHex(),
-            let content = try request.message?.requestContent()
+            let message = request.message,
+            let content = try message.requestContent()
         else {
             return nil
         }
@@ -165,8 +166,9 @@ private extension DeviceSyncChatStateCollector {
             requestId: requestId,
             peer: peer,
             timestamp: UInt64(bitPattern: request.timestamp),
-            status: .pending,
-            content: content
+            status: status,
+            content: content,
+            order: UInt64(bitPattern: message.order)
         )
     }
 
@@ -248,19 +250,6 @@ private extension CDChatRequest {
         guard let peer = try? contactId?.fromHex() else { return .cancelled }
         let peerContact: CDChatContact? = try context.first(for: .contact(for: peer))
         return peerContact == nil ? .cancelled : .accepted
-    }
-}
-
-private extension CDChatRequestPeerDevice {
-    func wireDevice(lastUpdate: UInt64) -> Chat.DeviceSyncWireDevice? {
-        guard let statementAccountId, let encryptionPublicKey else { return nil }
-
-        return Chat.DeviceSyncWireDevice(
-            statementAccountId: statementAccountId,
-            encryptionPublicKey: encryptionPublicKey,
-            status: .active,
-            lastUpdate: lastUpdate
-        )
     }
 }
 

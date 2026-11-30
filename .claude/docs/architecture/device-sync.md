@@ -74,6 +74,10 @@ DeviceSyncPeerEngineContext
 18. **Incoming entity application is best effort** — an entity that cannot be applied is logged and skipped without
     blocking the remaining entities. The update is still acknowledged after all entities are processed, so skipped
     entities are not retried by the peer; only failure to send the acknowledgement fails the exchange.
+19. **Request messages travel inside the request entities** — request content never travels on the messages channel;
+    `incomingRequestsAdded` and `outgoingRequestsAdded` carry the request's `content` and sender `order`, both
+    directions, and the receiver builds the chat message from them once the peer's chat exists, inheriting the order
+    in device transfer and placing locally in device sync.
 
 ## Connection Flow
 
