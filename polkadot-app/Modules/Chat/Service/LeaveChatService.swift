@@ -17,14 +17,17 @@ final class LeaveChatService {
     private let chatRepository: AnyDataProviderRepository<Chat.LocalModel>
     private let contactRepository: AnyDataProviderRepository<Chat.Contact>
     private let removalCleanupService: ChatRemovalCleanupServicing
+    private let callCoordinator: CallCoordinating?
 
     init(
         outboxService: ChatOutboxServicing,
         removalCleanupService: ChatRemovalCleanupServicing,
+        callCoordinator: CallCoordinating?,
         storageFacade: StorageFacadeProtocol = UserDataStorageFacade.shared
     ) {
         self.outboxService = outboxService
         self.removalCleanupService = removalCleanupService
+        self.callCoordinator = callCoordinator
 
         chatRepository = AnyDataProviderRepository(
             storageFacade.createRepository(
@@ -49,6 +52,8 @@ extension LeaveChatService: LeaveChatServicing {
         guard case let .person(contact) = chat.peer else {
             throw LeaveChatServiceError.personChatExpected
         }
+
+        await callCoordinator?.endCall(withPeer: contact.accountId)
 
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             outboxService.sendPeerLeftMessage(to: contact) {

@@ -43,6 +43,22 @@ struct LeaveChatServiceTests {
 
         #expect(try await !consentStore().hasConsent(for: peerAccountId))
     }
+
+    @Test func leavingEndsCallWithThatPeer() async throws {
+        try await insertContact()
+        let callCoordinator = SpyCallCoordinator()
+
+        try await makeService(callCoordinator: callCoordinator).leaveChat(.init(
+            peer: .person(makeContact()),
+            message: nil,
+            unreadDisplayMessageCount: 0,
+            hasIncomingReaction: false,
+            createdAt: nil,
+            roomMetadata: nil
+        ))
+
+        #expect(callCoordinator.endedPeers == [peerAccountId])
+    }
 }
 
 private extension LeaveChatServiceTests {
@@ -50,7 +66,7 @@ private extension LeaveChatServiceTests {
         ChatSigningConsentStore(storageFacade: facade, dateProvider: MockDateProvider())
     }
 
-    func makeService() -> LeaveChatService {
+    func makeService(callCoordinator: CallCoordinating? = nil) -> LeaveChatService {
         LeaveChatService(
             outboxService: StubLeaveOutbox(),
             removalCleanupService: ChatRemovalCleanupService(
@@ -58,6 +74,7 @@ private extension LeaveChatServiceTests {
                 signingConsentStore: consentStore(),
                 storageFacade: facade
             ),
+            callCoordinator: callCoordinator,
             storageFacade: facade
         )
     }
@@ -98,6 +115,19 @@ private extension LeaveChatServiceTests {
             try context.count(for: CDChatContact.fetchRequest())
         }
     }
+}
+
+private final class SpyCallCoordinator: CallCoordinating {
+    private(set) var endedPeers: [AccountId] = []
+
+    func endCall(withPeer accountId: AccountId) async {
+        endedPeers.append(accountId)
+    }
+
+    func handleIncomingCall(in _: Chat.RemoteMessage, from _: CallPeer) async {}
+    func handleDeliveredCall(in _: Chat.RemoteMessage, to _: CallPeer) async {}
+    func handleSentCall(in _: Chat.RemoteMessage, to _: CallPeer) async {}
+    func initiateCall(with _: CallPeer, callType _: ChatCallType) {}
 }
 
 private final class StubLeaveOutbox: ChatOutboxServicing {
