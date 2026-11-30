@@ -2345,7 +2345,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete"
+            "value" : "Leave"
           }
         }
       }
@@ -2356,7 +2356,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Are you sure you want to leave the chat with %1$(username)@"
+            "value" : "Are you sure you want to leave the chat with %1$(username)@?\nPayments you sent that haven't been claimed can't be reclaimed after you leave."
           }
         }
       }
