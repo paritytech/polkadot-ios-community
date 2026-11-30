@@ -102,7 +102,10 @@ private extension ChatInboxServiceTests {
 
     func makeInbox() -> ChatInboxService {
         let messagesStorageService = MessagesLocalStorageService(
-            repositoryFactory: TestFacadeChatMessageRepositoryFactory(storageFacade: fixture.facade),
+            repositoryFactory: ChatMessageRepositoryFactory(
+                storageFacade: fixture.facade,
+                orderAllocator: InMemoryChatMessageOrderAllocator()
+            ),
             statusUpdateRepositoryFactory: ChatMessageStatusUpdateRepositoryFactory(storageFacade: fixture.facade),
             storageFacade: fixture.facade,
             operationQueue: OperationQueue(),
