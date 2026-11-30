@@ -27,6 +27,8 @@ final class MessageExchangeChatCoordinator {
     private let deviceMessageBroadcaster: DeviceMessageBroadcaster
     private let pendingDeviceFanOutProcessor: PendingDeviceFanOutProcessor
     private let statementStoreMonitor: StatementStoreActivityMonitoring
+    private let leftChatBackfill: LeftChatBackfilling
+    private var hasBackfilledLeftChats = false
 
     private var contactsProvider: StreamableProvider<Chat.Contact>?
     private var contactsByIdentifier = [String: Chat.Contact]()
@@ -56,6 +58,7 @@ final class MessageExchangeChatCoordinator {
         contactsStorageService: ContactsLocalStorageServicing = ContactsLocalStorageService(),
         chatContactDataProviderFactory: ChatContactDataProviderMaking,
         statementStoreMonitor: StatementStoreActivityMonitoring,
+        leftChatBackfill: LeftChatBackfilling,
         workQueue: DispatchQueue = DispatchQueue(label: "ChatCoordinator.workQueue", qos: .utility),
         operationQueue: OperationQueue = OperationManagerFacade.sharedDefaultQueue,
         logger: LoggerProtocol = Logger.shared
@@ -116,6 +119,7 @@ final class MessageExchangeChatCoordinator {
         self.serviceFactory = serviceFactory
         self.chainRegistry = chainRegistry
         self.statementStoreMonitor = statementStoreMonitor
+        self.leftChatBackfill = leftChatBackfill
         deviceMessageBroadcaster = MultideviceComponentFactory.makeDeviceMessageBroadcaster(logger: logger)
         pendingDeviceFanOutProcessor = MultideviceComponentFactory.makePendingDeviceFanOutProcessor(
             chatContactDataProviderFactory: chatContactDataProviderFactory,
@@ -164,6 +168,8 @@ extension MessageExchangeChatCoordinator: ChatContactDataSubscribing, ChatContac
 
 private extension MessageExchangeChatCoordinator {
     func performSetup() {
+        runLeftChatBackfillOnce()
+
         do {
             let connection = try chainRegistry.getConnectionOrError(for: chatChainId)
 
@@ -189,6 +195,19 @@ private extension MessageExchangeChatCoordinator {
             }
         } catch {
             logger.error("Can't complete setup: \(error)")
+        }
+    }
+
+    func runLeftChatBackfillOnce() {
+        guard !hasBackfilledLeftChats else { return }
+        hasBackfilledLeftChats = true
+
+        Task { [leftChatBackfill, logger] in
+            do {
+                try await leftChatBackfill.backfill()
+            } catch {
+                logger.error("Left chat backfill failed: \(error)")
+            }
         }
     }
 
