@@ -212,34 +212,6 @@ struct TransferStateMappingTests {
         #expect(!([:] as [PublicKey: CoinageTransferState]).isSettled)
     }
 
-    @Test("a transfer from another device: nothing seen is sending, a coin on chain is sent at finality")
-    func remoteUnseenAndOnChain() throws {
-        let world = try CoinStateWorld()
-        let empty: [PublicKey: RemoteDeviceTransferCoinState] = [:]
-        #expect(empty.outgoingState(context: world.context) == OutgoingTransferState(status: .sending))
-        #expect(world.remote([.notSeen, .notSeen]).outgoingState(context: world.context)
-            == OutgoingTransferState(status: .sending))
-        #expect(world.remote([.notSeen, .onChain(exponent: 1)]).outgoingState(context: world.context)
-            == OutgoingTransferState(status: .sentFinalized))
-        #expect(world.remote([.gone(exponent: 0), .onChain(exponent: 1)]).outgoingState(context: world.context)
-            == OutgoingTransferState(status: .sentFinalized))
-    }
-
-    @Test("a transfer from another device is claimed once every coin seen on chain is gone, summing them")
-    func remoteGoneSumsValue() throws {
-        let world = try CoinStateWorld()
-        let states = world.remote([.gone(exponent: 0), .gone(exponent: 2)])
-
-        let expectedValue = world.context.valueInPlanks(for: 0) + world.context.valueInPlanks(for: 2)
-        #expect(
-            states.outgoingState(context: world.context)
-                == OutgoingTransferState(status: .claimedFinalized, actualValue: expectedValue)
-        )
-        #expect(states.isSettled)
-        #expect(!world.remote([.gone(exponent: 0), .notSeen]).isSettled)
-        #expect(!world.remote([.gone(exponent: 0), .onChain(exponent: 1)]).isSettled)
-    }
-
     @Test("finalized claims and failures are the terminal statuses on both sides")
     func terminalStatuses() {
         #expect(IncomingTransferState.Status.claimedFinalized.isTerminal)
@@ -286,10 +258,6 @@ private struct CoinStateWorld {
 
     func key(at offset: Int) -> PublicKey {
         Data(repeating: UInt8(offset + 1), count: 32)
-    }
-
-    func remote(_ states: [RemoteDeviceTransferCoinState]) -> [PublicKey: RemoteDeviceTransferCoinState] {
-        Dictionary(uniqueKeysWithValues: states.enumerated().map { (key(at: $0.offset), $0.element) })
     }
 
     func states(_ statuses: [CoinageTransferStatus]) throws -> [PublicKey: CoinageTransferState] {

@@ -131,6 +131,11 @@ a live or landed consumer, or a failed reclaim still on chain, to reclaim tracki
 (`awaitingClaim(finalized:)` / `claimed(finalized:)` from the finalized head's presence map). Failed reclaims are
 read from the `chat-reclaim:<messageId>` group, because coin state keeps no failed consumer.
 
+Device sync carries only terminal outgoing outcomes (`DeviceSyncCoinageMessageStatus`: `claimed(partial)`,
+`reclaimed(amount)`, `failed`); in-flight reclaim states stay on the sending phone. A transferred (`.deviceSync`)
+payment is followed exactly like a local one: its coins arrive as `coinsHandedOff`, and a coin from another
+installation counts as minted and finalized (`CoinageAssetStateDeriver`), so the same ladder, window and reclaim apply.
+
 ## Submission Policies (retries)
 
 A coinage transaction proven unable to land is **built again** rather than failed. Each of the three
