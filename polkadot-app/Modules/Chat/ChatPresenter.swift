@@ -118,7 +118,12 @@ extension ChatPresenter: ChatPresenterProtocol {
 
 extension ChatPresenter: ChatInteractorOutputProtocol {
     func didReceive(metadata: MessageListMetadata) {
+        let wasPeerLeft = self.metadata?.isPeerLeft == true
         self.metadata = metadata
+
+        if !wasPeerLeft, metadata.isPeerLeft {
+            wireframe.dismissPresentedScreens(from: view)
+        }
 
         provideViewModel()
         provideMoreActions()
@@ -155,6 +160,15 @@ extension ChatPresenter: ChatInteractorOutputProtocol {
 
     func didRemoveChat() {
         wireframe.dismissChat(from: view)
+    }
+
+    func didFailSendToLeftChat() {
+        wireframe.present(
+            message: String(localized: .chatPeerLeft(username: metadata?.peerName ?? "")),
+            title: nil,
+            closeAction: String(localized: .Common.close),
+            from: view
+        )
     }
 }
 

@@ -24,6 +24,15 @@ protocol ChatEngineProtocol {
 
 enum ChatEngineError: Error {
     case missingChat
+    case peerLeftChat
+}
+
+extension Chat.LocalModel {
+    func ensureCanSend() throws {
+        guard peer.contact?.isPeerLeft != true else {
+            throw ChatEngineError.peerLeftChat
+        }
+    }
 }
 
 enum ChatRemovalReason {
@@ -280,6 +289,14 @@ extension ChatEngine: ChatEngineProtocol {
 
 private extension ChatEngine {
     func sendUserMessageToExistingChat(with content: Chat.LocalMessage.Content) async throws {
+        let chat = try await chatRepository
+            .fetchOperation(
+                by: { [chatId] in chatId.rawRepresentation },
+                options: RepositoryFetchOptions()
+            )
+            .asyncExecute()
+        try chat?.ensureCanSend()
+
         let status = determineInitialMessageStatus(chatId: chatId)
         let newMessage = Chat.LocalMessage
             .newMessage(to: chatId, content: content)

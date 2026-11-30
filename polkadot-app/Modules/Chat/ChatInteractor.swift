@@ -189,6 +189,8 @@ extension ChatInteractor: ChatInteractorInputProtocol {
                 }
 
                 try await self.engine.sendUserMessage(with: content)
+            } catch ChatEngineError.peerLeftChat {
+                await self.presenter?.didFailSendToLeftChat()
             } catch {
                 self.logger.error("\(error)")
             }
