@@ -19,9 +19,10 @@ struct DeviceTransferSenderClientTests {
         try await world.setup()
     }
 
-    @Test("A fresh transfer sends every message in pages, in the order they were stored, counted upfront")
+    @Test("A fresh transfer sends every message in pages, in modification order, counted upfront")
     func freshTransferSendsEverything() async throws {
         try await saveMessages(["e", "d", "c", "b", "a"])
+        try await pinModifiedAt(of: ["e", "d", "c", "b", "a"])
         let receiver = TransferReceiverFlow(resumeFrom: nil)
 
         try await makeClient(flow: receiver, pageSize: 2).run { _ in }
@@ -65,9 +66,10 @@ struct DeviceTransferSenderClientTests {
         #expect(await secondConnection.receivedMessageIds == ["c"])
     }
 
-    @Test("A message edited after the page cursor passed it is sent again in a later round")
+    @Test("A message edited after the page cursor passed it is sent again")
     func messageEditedBehindCursorIsSentAgain() async throws {
         try await saveMessages(["m1", "m2", "m3"])
+        try await pinModifiedAt(of: ["m1", "m2", "m3"])
         let receiver = TransferReceiverFlow(resumeFrom: nil) { [self] in
             await sequencerDate.advance(by: 10)
             try await saveMessages(["m1"], text: "edited")
@@ -76,9 +78,43 @@ struct DeviceTransferSenderClientTests {
 
         try await makeClient(flow: receiver, pageSize: 1).run { _ in }
 
-        #expect(await receiver.receivedMessageIds.filter { $0 == "m1" }.count == 2)
-        #expect(try #require(await receiver.checkpointWhenReceived["m1"]) > 0)
+        #expect(await receiver.receivedMessageIds.filter { $0 == "m1" }.count >= 2)
         #expect(await receiver.sentCompletion)
+    }
+
+    @Test("A connection dropped after a page resumes from that page's stamp, not from the round start")
+    func resumeFromPageStampSendsThatPageOnward() async throws {
+        try await saveMessages(["a", "b", "c", "d", "e"])
+        let stamps = try await pinModifiedAt(of: ["a", "b", "c", "d", "e"])
+        let firstConnection = TransferReceiverFlow(resumeFrom: nil, dropAfterMessageUpdates: 2)
+
+        await #expect(throws: DeviceTransferRunError.disconnected) {
+            try await makeClient(flow: firstConnection, pageSize: 2).run { _ in }
+        }
+
+        #expect(await firstConnection.receivedMessageIds == ["a", "b", "c", "d"])
+        #expect(await firstConnection.checkpoint == stamps["d"])
+
+        let secondConnection = await TransferReceiverFlow(resumeFrom: firstConnection.checkpoint)
+        try await makeClient(flow: secondConnection, pageSize: 2).run { _ in }
+
+        #expect(await secondConnection.receivedMessageIds == ["d", "e"])
+    }
+
+    @Test("Rows without a modification time come first and carry the round's cutoff as their stamp")
+    func legacyRowsAreStampedWithTheCutoff() async throws {
+        try await saveMessages(["l1", "l2", "s1"])
+        try await world.setModifiedAt(Date(timeIntervalSince1970: 0), of: "l1")
+        try await world.setModifiedAt(Date(timeIntervalSince1970: 0), of: "l2")
+        let stamps = try await pinModifiedAt(of: ["s1"])
+        let receiver = TransferReceiverFlow(resumeFrom: 500)
+
+        try await makeClient(flow: receiver, pageSize: 2).run { _ in }
+
+        #expect(await receiver.receivedMessageIds == ["l1", "l2", "s1"])
+        #expect(await receiver.stampWhenReceived["l1"] == 500)
+        #expect(await receiver.stampWhenReceived["l2"] == 500)
+        #expect(await receiver.stampWhenReceived["s1"] == stamps["s1"])
     }
 
     @Test("Each file request from the receiver restarts the sender's idle wait for confirmation")
@@ -154,6 +190,21 @@ private extension DeviceTransferSenderClientTests {
         )
     }
 
+    /// Mappers stamp `modifiedAt` from the wall clock, so a tight loop ties; distinct stamps make the order certain.
+    @discardableResult
+    func pinModifiedAt(of messageIds: [String]) async throws -> [String: UInt64] {
+        let base = await sequencerDate.read().addingTimeInterval(-600)
+        var stamps: [String: UInt64] = [:]
+
+        for (offset, messageId) in messageIds.enumerated() {
+            let date = base.addingTimeInterval(TimeInterval(offset))
+            try await world.setModifiedAt(date, of: messageId)
+            stamps[messageId] = date.toChatTimestamp()
+        }
+
+        return stamps
+    }
+
     func saveMessages(_ messageIds: [String], text: String? = nil) async throws {
         let repository = world.facade
             .createRepository(mapper: AnyCoreDataMapper(ChatMessageEntityMapper(orderAllocator: allocator)))
@@ -180,6 +231,7 @@ private actor TransferReceiverFlow: DevicePeerConnectionFlowing {
     private let resumePoint: UInt64?
     private let acknowledges: Bool
     private let confirmsCompletion: Bool
+    private let dropAfterMessageUpdates: Int?
     private var fileContinuations: [AsyncStream<Chat.DeviceSyncFileMessage>.Continuation] = []
     private var onFirstMessages: (@Sendable () async throws -> Void)?
     private var ackContinuation: AsyncStream<Chat.DeviceSyncUpdateAck>.Continuation?
@@ -189,21 +241,25 @@ private actor TransferReceiverFlow: DevicePeerConnectionFlowing {
     private(set) var receivedItemCountInFirstRound = 0
     private(set) var firstRoundEntityKinds: [String] = []
     private(set) var receivedMessageIds: [String] = []
-    private(set) var checkpointWhenReceived: [String: UInt64] = [:]
+    private(set) var stampWhenReceived: [String: UInt64] = [:]
+    /// What the real receiver persists: the stamp of the last applied update, never moving back.
     private(set) var checkpoint: UInt64?
     private(set) var sentCompletion = false
     nonisolated let sentUpdates = DeviceSyncTestEventRecorder<UInt32>()
     private var closedRounds = 0
+    private var messageUpdates = 0
 
     init(
         resumeFrom resumePoint: UInt64?,
         acknowledges: Bool = true,
         confirmsCompletion: Bool = true,
+        dropAfterMessageUpdates: Int? = nil,
         onFirstMessages: (@Sendable () async throws -> Void)? = nil
     ) {
         self.resumePoint = resumePoint
         self.acknowledges = acknowledges
         self.confirmsCompletion = confirmsCompletion
+        self.dropAfterMessageUpdates = dropAfterMessageUpdates
         self.onFirstMessages = onFirstMessages
     }
 
@@ -245,6 +301,13 @@ private actor TransferReceiverFlow: DevicePeerConnectionFlowing {
         if acknowledges {
             ackContinuation?.yield(Chat.DeviceSyncUpdateAck(id: update.id))
         }
+
+        if update.entities.contains(where: \.isMessages) {
+            messageUpdates += 1
+            if messageUpdates == dropAfterMessageUpdates {
+                throw DeviceTransferRunError.disconnected
+            }
+        }
     }
 
     func sendTransferControl(_ control: DeviceTransferControl) async throws {
@@ -271,8 +334,9 @@ private actor TransferReceiverFlow: DevicePeerConnectionFlowing {
     }
 
     private func record(_ update: Chat.DeviceSyncUpdate) {
+        checkpoint = max(checkpoint ?? 0, update.timePoint)
+
         guard !update.entities.isEmpty else {
-            checkpoint = update.timePoint
             closedRounds += 1
             return
         }
@@ -285,7 +349,7 @@ private actor TransferReceiverFlow: DevicePeerConnectionFlowing {
         for case let .messages(messages) in update.entities {
             for message in messages {
                 receivedMessageIds.append(message.remote.messageId)
-                checkpointWhenReceived[message.remote.messageId] = checkpoint ?? 0
+                stampWhenReceived[message.remote.messageId] = update.timePoint
             }
         }
     }

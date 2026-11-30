@@ -38,22 +38,18 @@ extension NSPredicate {
     }
 
     static func messagesModifiedAfter(_ timestamp: UInt64) -> NSPredicate {
-        let rawTimestamp = Int64(bitPattern: timestamp)
+        messagesModified(.after, timestamp)
+    }
 
-        return NSPredicate(
-            format: "(%K > %lld) OR ((%K == nil OR %K == 0) AND %K > %lld)",
-            #keyPath(CDChatMessage.modifiedAt),
-            rawTimestamp,
-            #keyPath(CDChatMessage.modifiedAt),
-            #keyPath(CDChatMessage.modifiedAt),
-            #keyPath(CDChatMessage.timestamp),
-            rawTimestamp
-        )
+    /// Device transfer resumes from the last applied page, whose rows share the resume time point.
+    static func messagesModifiedAtOrAfter(_ timestamp: UInt64) -> NSPredicate {
+        messagesModified(.atOrAfter, timestamp)
     }
 
     static func syncableMessagesForAcceptedContacts(
         since timestamp: UInt64?,
-        ownSignKeyIds signKeyIds: Set<String>
+        ownSignKeyIds signKeyIds: Set<String>,
+        inclusive: Bool = false
     ) -> NSPredicate {
         let ownSignKeyPredicate = NSCompoundPredicate(orPredicateWithSubpredicates: [
             NSPredicate(
@@ -67,15 +63,37 @@ extension NSPredicate {
             )
         ])
         return NSCompoundPredicate(andPredicateWithSubpredicates: [
-            messagesForAcceptedContacts(since: timestamp),
+            messagesForAcceptedContacts(since: timestamp, inclusive: inclusive),
             ownSignKeyPredicate
         ])
     }
 }
 
 private extension NSPredicate {
+    enum ModificationBound: String {
+        case after = ">"
+        case atOrAfter = ">="
+    }
+
+    static func messagesModified(_ bound: ModificationBound, _ timestamp: UInt64) -> NSPredicate {
+        let rawTimestamp = Int64(bitPattern: timestamp)
+        let comparison = bound.rawValue
+
+        return NSPredicate(
+            format: "(%K \(comparison) %lld) OR ((%K == nil OR %K == 0) AND %K \(comparison) %lld)",
+            #keyPath(CDChatMessage.modifiedAt),
+            rawTimestamp,
+            #keyPath(CDChatMessage.modifiedAt),
+            #keyPath(CDChatMessage.modifiedAt),
+            #keyPath(CDChatMessage.timestamp),
+            rawTimestamp
+        )
+    }
+}
+
+private extension NSPredicate {
     // Include old messages for contacts that became accepted after the checkpoint.
-    static func messagesForAcceptedContacts(since timestamp: UInt64?) -> NSPredicate {
+    static func messagesForAcceptedContacts(since timestamp: UInt64?, inclusive: Bool) -> NSPredicate {
         let acceptedContact = NSPredicate(
             format: "%K == nil",
             #keyPath(CDChatMessage.chat.contact.chatRequest)
@@ -85,7 +103,7 @@ private extension NSPredicate {
             return acceptedContact
         }
 
-        let messageAddedAfter = messagesModifiedAfter(timestamp)
+        let messageAddedAfter = inclusive ? messagesModifiedAtOrAfter(timestamp) : messagesModifiedAfter(timestamp)
         let contactAcceptedAfter = NSPredicate(
             format: "%K > %@",
             #keyPath(CDChatMessage.chat.contact.acceptedAt),

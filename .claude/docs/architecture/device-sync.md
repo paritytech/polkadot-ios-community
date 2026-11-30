@@ -98,6 +98,13 @@ DeviceSyncPeerEngineContext
 13. An ACK timeout recollects and resends from the last acknowledged checkpoint without replacing the flow. A successful
     empty collection advances that checkpoint without putting an empty update on the wire.
 
+## Device Transfer Resume
+
+Device transfer pages messages in modification order and stamps each update with its last row's modification time
+(`DeviceTransferSenderSequencer`). The receiver persists the stamp of every applied update, only moving forward, and
+sends it back as `DeviceTransferControl.resume(fromTimePoint:)`; the sender resumes with messages modified at or after
+it, so a page can arrive twice and application stays idempotent. Regular device sync is unchanged.
+
 ## Data-Channel Flow Control
 
 `AsyncDataChannelWrapper` owns one FIFO send drainer. Every send attempt reads native `bufferedAmount` and conditionally
