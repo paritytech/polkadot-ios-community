@@ -153,7 +153,7 @@ final class ChatWireframe: ChatWireframeProtocol, ApplicationSettingsPresentable
     }
 
     func dismissPresentedScreens(from view: ControllerBackedProtocol?) {
-        view?.controller.dismissPresented(unless: { $0 is ChatCallViewController }) {}
+        view?.controller.dismissPresented(unless: { $0 is ChatCallViewController }, then: {})
     }
 
     func showChatRequestConfirmation(

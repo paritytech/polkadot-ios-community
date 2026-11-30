@@ -14,7 +14,7 @@ final class ChatPresenter {
     let paymentAssetViewModelFactory: PaymentAssetViewModelMaking
 
     private(set) var listModel: MessageListModel?
-    private var metadata: MessageListMetadata?
+    private(set) var metadata: MessageListMetadata?
     private var footer: (any HashableContentConfiguration)?
     private var paymentAssetViewModel: PaymentAssetViewModelProtocol?
 
@@ -118,12 +118,8 @@ extension ChatPresenter: ChatPresenterProtocol {
 
 extension ChatPresenter: ChatInteractorOutputProtocol {
     func didReceive(metadata: MessageListMetadata) {
-        let wasPeerLeft = self.metadata?.isPeerLeft == true
+        closeScreensIfPeerLeaves(transitioningTo: metadata)
         self.metadata = metadata
-
-        if !wasPeerLeft, metadata.isPeerLeft {
-            wireframe.dismissPresentedScreens(from: view)
-        }
 
         provideViewModel()
         provideMoreActions()
@@ -160,15 +156,6 @@ extension ChatPresenter: ChatInteractorOutputProtocol {
 
     func didRemoveChat() {
         wireframe.dismissChat(from: view)
-    }
-
-    func didFailSendToLeftChat() {
-        wireframe.present(
-            message: String(localized: .chatPeerLeft(username: metadata?.peerName ?? "")),
-            title: nil,
-            closeAction: String(localized: .Common.close),
-            from: view
-        )
     }
 }
 
