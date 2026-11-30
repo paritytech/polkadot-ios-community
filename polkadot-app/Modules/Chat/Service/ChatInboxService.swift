@@ -59,6 +59,12 @@ extension ChatInboxService: ChatInboxServicing {
                 }
             }
 
+            if messages.contains(where: \.isLeftChat) {
+                Task { [weak self] in
+                    await self?.callCoordinator?.endCall(withPeer: contact.accountId)
+                }
+            }
+
             let localMessages: [Chat.LocalMessage] = messages.compactMap { message in
                 guard Chat.LocalMessage.supportsRemote(message) else {
                     return nil
