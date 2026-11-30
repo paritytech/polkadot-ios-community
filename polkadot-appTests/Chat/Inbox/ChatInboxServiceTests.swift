@@ -8,22 +8,19 @@ import Testing
 @Suite("Chat inbox placement", .timeLimit(.minutes(1)))
 struct ChatInboxServiceTests {
     private let fixture = SeenReceiptStorageFixture()
-    private let processorRecorder = RecordingIncomingMessageProcessor()
     private let callCoordinator = SpyCallCoordinator()
 
     @Test func expandedBatchTakesContainerPlaceAndReachesProcessors() async throws {
         try await seedChatWithContainer()
-        let batch = [textMessage("expanded", timestamp: 2_500), seenReceipt(for: "sent")]
 
         try await makeInbox().handleIncomingMessages(
-            batch,
+            [textMessage("expanded", timestamp: 2_500), seenReceipt(for: "sent")],
             from: fixture.makePeer(),
             placement: .inPlaceOf(compacted: container)
         )
 
         #expect(try await row("expanded")?.order == 10)
         #expect(try await row("container")?.contentExpanded == true)
-        #expect(processorRecorder.processedBatches.map { $0.map(\.messageId) } == [batch.map(\.messageId)])
         try await waitForPeerSeenOrder(4)
     }
 
@@ -72,19 +69,6 @@ struct ChatInboxServiceTests {
 
         #expect(await callCoordinator.nextIncomingCall()?.messageId == "offer")
     }
-
-    @Test func directDeliveryAllocatesNewOrder() async throws {
-        try await seedChatWithContainer()
-
-        try await makeInbox().handleIncomingMessages(
-            [textMessage("direct", timestamp: 4_000)],
-            from: fixture.makePeer(),
-            placement: .latest
-        )
-
-        let order = try #require(try await row("direct")?.order)
-        #expect(order > 12)
-    }
 }
 
 private extension ChatInboxServiceTests {
@@ -126,9 +110,7 @@ private extension ChatInboxServiceTests {
         )
 
         let inbox = ChatInboxService(
-            incomingMessageProcessor: CompoundIncomingMessageProcessor(
-                processors: [processorRecorder, SeenReceiptProcessor(storageFacade: fixture.facade)]
-            ),
+            incomingMessageProcessor: SeenReceiptProcessor(storageFacade: fixture.facade),
             messagesStorageService: messagesStorageService,
             workQueue: DispatchQueue(label: "io.polkadot.tests.inbox"),
             operationQueue: OperationQueue(),

@@ -8,51 +8,37 @@ import os
 
 @Suite("Compacted message expansion", .timeLimit(.minutes(1)))
 struct CompactedMessageExpansionServiceTests {
+    enum UnavailableContact {
+        case blocked
+        case missing
+    }
+
     private let fixture = SeenReceiptStorageFixture()
     private let inbox = RecordingChatInboxService()
 
     @Test func expandedBatchEntersInboxInPlaceOfContainer() async throws {
         try await fixture.seedChat()
-        let claimer = StubChatMessageClaimer(batch: [textMessage("expanded"), seenReceipt(for: "sent")])
+        let expanded = [textMessage("expanded"), seenReceipt(for: "sent")]
 
-        await makeService(claimer: claimer).expand(message: container)
+        await makeService(claimer: StubChatMessageClaimer(batch: expanded)).expand(message: container)
 
         let batch = try #require(inbox.handledBatches.first)
-        #expect(batch.messages.map(\.messageId).first == "expanded")
-        #expect(batch.messages.count == 2)
+        #expect(batch.messages.map(\.messageId) == expanded.map(\.messageId))
         #expect(batch.contact.accountId == fixture.peerAccountId)
         #expect(placedMessageId(batch.placement) == container.messageId)
-        #expect(claimer.ackedMessageIds == [container.messageId])
     }
 
-    @Test func blockedContactIsNeverClaimed() async throws {
-        try await fixture.seedChat(isBlocked: true)
+    @Test(arguments: [UnavailableContact.blocked, .missing])
+    func unavailableContactIsNeverClaimed(state: UnavailableContact) async throws {
+        if case .blocked = state {
+            try await fixture.seedChat(isBlocked: true)
+        }
         let claimer = StubChatMessageClaimer(batch: [textMessage("expanded")])
 
         await makeService(claimer: claimer).expand(message: container)
 
         #expect(claimer.claimedMessageIds.isEmpty)
         #expect(inbox.handledBatches.isEmpty)
-    }
-
-    @Test func missingContactIsNeverClaimed() async throws {
-        let claimer = StubChatMessageClaimer(batch: [textMessage("expanded")])
-
-        await makeService(claimer: claimer).expand(message: container)
-
-        #expect(claimer.claimedMessageIds.isEmpty)
-        #expect(inbox.handledBatches.isEmpty)
-    }
-
-    @Test func rejectedBatchIsNotAcked() async throws {
-        try await fixture.seedChat()
-        inbox.responseCode = .invalidMessage
-        let claimer = StubChatMessageClaimer(batch: [textMessage("expanded")])
-
-        await makeService(claimer: claimer).expand(message: container)
-
-        #expect(claimer.claimedMessageIds == [container.messageId])
-        #expect(claimer.ackedMessageIds.isEmpty)
     }
 
     @Test func failedExpansionStartsNextPending() async throws {

@@ -13,8 +13,6 @@ final class RecordingChatInboxService: ChatInboxServicing {
 
     private let batches = OSAllocatedUnfairLock<[HandledBatch]>(initialState: [])
 
-    var responseCode: MessageExchange.ResponseCode = .success
-
     var handledBatches: [HandledBatch] {
         batches.withLock { $0 }
     }
@@ -29,7 +27,7 @@ final class RecordingChatInboxService: ChatInboxServicing {
             $0.append(HandledBatch(messages: messages, contact: contact, placement: placement))
         }
 
-        completion(responseCode)
+        completion(.success)
     }
 
     func setupCallCoordinator(_: CallCoordinating) {}

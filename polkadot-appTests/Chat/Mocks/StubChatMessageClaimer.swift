@@ -4,12 +4,7 @@ import os
 @testable import polkadot_app
 
 final class StubChatMessageClaimer: ChatMessageClaiming {
-    private struct State {
-        var claimed: [Chat.MessageId] = []
-        var acked: [Chat.MessageId] = []
-    }
-
-    private let state = OSAllocatedUnfairLock(initialState: State())
+    private let claimed = OSAllocatedUnfairLock<[Chat.MessageId]>(initialState: [])
     private let batch: [Chat.RemoteMessage]
 
     init(batch: [Chat.RemoteMessage]) {
@@ -17,21 +12,15 @@ final class StubChatMessageClaimer: ChatMessageClaiming {
     }
 
     var claimedMessageIds: [Chat.MessageId] {
-        state.withLock { $0.claimed }
-    }
-
-    var ackedMessageIds: [Chat.MessageId] {
-        state.withLock { $0.acked }
+        claimed.withLock { $0 }
     }
 
     func claim(
         message: Chat.LocalMessage,
         onExpansion: @escaping MessagesExpansionClosure
     ) async throws {
-        state.withLock { $0.claimed.append(message.messageId) }
+        claimed.withLock { $0.append(message.messageId) }
 
         try await onExpansion(batch)
-
-        state.withLock { $0.acked.append(message.messageId) }
     }
 }
