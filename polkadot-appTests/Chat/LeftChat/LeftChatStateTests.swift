@@ -25,6 +25,14 @@ struct LeftChatStateTests {
         let content: Chat.LocalMessage.Content
     }
 
+    struct StaleLeftChatScenario: Sendable {
+        let addedAt: Date?
+        let acceptedAt: Date?
+        let content: Chat.RemoteMessageContentV1.MessageContent
+        let timestamp: UInt64
+        let expectedIsStale: Bool
+    }
+
     private let fixture = SeenReceiptStorageFixture()
     private let acceptorDevice = Chat.PeerDevice(
         statementAccountId: Data(repeating: 0x0C, count: 32),
@@ -71,6 +79,61 @@ struct LeftChatStateTests {
         )
 
         #expect(contact.isPeerLeft == scenario.expectedIsPeerLeft)
+    }
+
+    @Test(arguments: [
+        StaleLeftChatScenario(
+            addedAt: nil,
+            acceptedAt: Date(timeIntervalSince1970: 300),
+            content: .leftChat,
+            timestamp: 200_000,
+            expectedIsStale: true
+        ),
+        StaleLeftChatScenario(
+            addedAt: Date(timeIntervalSince1970: 300),
+            acceptedAt: nil,
+            content: .leftChat,
+            timestamp: 200_000,
+            expectedIsStale: true
+        ),
+        StaleLeftChatScenario(
+            addedAt: nil,
+            acceptedAt: Date(timeIntervalSince1970: 100),
+            content: .leftChat,
+            timestamp: 200_000,
+            expectedIsStale: false
+        ),
+        StaleLeftChatScenario(
+            addedAt: nil,
+            acceptedAt: Date(timeIntervalSince1970: 300),
+            content: .text("text"),
+            timestamp: 200_000,
+            expectedIsStale: false
+        ),
+        StaleLeftChatScenario(
+            addedAt: nil,
+            acceptedAt: nil,
+            content: .leftChat,
+            timestamp: 200_000,
+            expectedIsStale: false
+        ),
+        StaleLeftChatScenario(
+            addedAt: nil,
+            acceptedAt: Date(timeIntervalSince1970: 200),
+            content: .leftChat,
+            timestamp: 200_000,
+            expectedIsStale: true
+        )
+    ])
+    func isStaleLeftChatComparesMessageWithSessionStart(_ scenario: StaleLeftChatScenario) {
+        let contact = makeContact(addedAt: scenario.addedAt, acceptedAt: scenario.acceptedAt)
+        let message = Chat.RemoteMessage(
+            messageId: "message",
+            timestamp: scenario.timestamp,
+            versioned: .v1(.init(content: scenario.content))
+        )
+
+        #expect(contact.isStale(leftChat: message) == scenario.expectedIsStale)
     }
 
     @Test(arguments: [

@@ -220,6 +220,15 @@ extension Chat.Contact {
         return peerLeftAt > (acceptedAt ?? addedAt ?? .distantPast)
     }
 
+    /// A leftChat sent before a rejoin can be redelivered after it, so it must not start a new departure.
+    func isStale(leftChat message: Chat.RemoteMessage) -> Bool {
+        guard message.versioned.ensureV1()?.content == .leftChat, let sessionStart = acceptedAt ?? addedAt else {
+            return false
+        }
+
+        return Date.fromChatTimestamp(message.timestamp) <= sessionStart
+    }
+
     var isReadyForMessaging: Bool {
         !hasIncomingChatRequest && !hasOutgoingChatRequest && !isPeerLeft
     }

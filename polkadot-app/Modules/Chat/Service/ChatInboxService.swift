@@ -51,7 +51,13 @@ extension ChatInboxService: ChatInboxServicing {
                 return
             }
 
-            let callMessages = messages.filter(\.isForCallProtocol)
+            let freshMessages = messages.filter { !contact.isStale(leftChat: $0) }
+
+            if freshMessages.count < messages.count {
+                logger.debug("Dropped \(messages.count - freshMessages.count) stale leftChat message(s)")
+            }
+
+            let callMessages = freshMessages.filter(\.isForCallProtocol)
 
             if !callMessages.isEmpty {
                 Task { [weak self] in
@@ -59,13 +65,13 @@ extension ChatInboxService: ChatInboxServicing {
                 }
             }
 
-            if messages.contains(where: \.isLeftChat) {
+            if freshMessages.contains(where: \.isLeftChat) {
                 Task { [weak self] in
                     await self?.callCoordinator?.endCall(withPeer: contact.accountId)
                 }
             }
 
-            let localMessages: [Chat.LocalMessage] = messages.compactMap { message in
+            let localMessages: [Chat.LocalMessage] = freshMessages.compactMap { message in
                 guard Chat.LocalMessage.supportsRemote(message) else {
                     return nil
                 }
@@ -84,7 +90,7 @@ extension ChatInboxService: ChatInboxServicing {
                 completion(.success)
             }
 
-            incomingMessageProcessor.process(messages: messages, from: contact)
+            incomingMessageProcessor.process(messages: freshMessages, from: contact)
         }
     }
 }

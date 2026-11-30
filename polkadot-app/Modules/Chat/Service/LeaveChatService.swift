@@ -55,9 +55,11 @@ extension LeaveChatService: LeaveChatServicing {
 
         await callCoordinator?.endCall(withPeer: contact.accountId)
 
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            outboxService.sendPeerLeftMessage(to: contact) {
-                continuation.resume()
+        if !contact.isPeerLeft {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                outboxService.sendPeerLeftMessage(to: contact) {
+                    continuation.resume()
+                }
             }
         }
 
