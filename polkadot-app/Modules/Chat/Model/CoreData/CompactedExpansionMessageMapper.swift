@@ -3,8 +3,6 @@ import CoreData
 import Operation_iOS
 import SubstrateSdk
 
-/// Persists the messages expanded from a compacted container at the container's position and
-/// flags the container as expanded in the same transaction.
 final class CompactedExpansionMessageMapper {
     struct Model: Identifiable {
         let compactedMessage: Chat.LocalMessage

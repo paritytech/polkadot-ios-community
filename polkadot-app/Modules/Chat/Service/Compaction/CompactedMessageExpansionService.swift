@@ -83,8 +83,7 @@ extension CompactedMessageExpansionService {
         case blockedContact
     }
 
-    /// The batch enters the inbox like a direct delivery, so the claimer acks only after the
-    /// inbox persisted it.
+    /// The inbox runs inside the claim so the claimer acks only after the batch is persisted.
     func expand(message: Chat.LocalMessage) async {
         let messageId = message.messageId
 

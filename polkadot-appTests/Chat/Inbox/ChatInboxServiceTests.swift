@@ -103,7 +103,6 @@ private extension ChatInboxServiceTests {
         )
     }
 
-    /// Orders: outgoing "sent" 4, container 10, outgoing "after" 12.
     func seedChatWithContainer() async throws {
         try await fixture.seedChat()
         try await fixture.insertMessage(

@@ -3,7 +3,6 @@ import os
 
 @testable import polkadot_app
 
-/// Hands a fixed batch to `onExpansion`; records an ack only when the closure returns.
 final class StubChatMessageClaimer: ChatMessageClaiming {
     private struct State {
         var claimed: [Chat.MessageId] = []

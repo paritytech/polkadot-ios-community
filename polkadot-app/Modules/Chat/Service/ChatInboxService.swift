@@ -18,7 +18,6 @@ enum ChatInboxError: Error {
 }
 
 extension ChatInboxServicing {
-    /// Returns once the batch is persisted; a rejected batch throws so the caller never acks it.
     func handleIncomingMessages(
         _ messages: [Chat.RemoteMessage],
         from contact: Chat.Contact,

@@ -4,8 +4,7 @@ import Operation_iOS
 
 @testable import polkadot_app
 
-/// Real message repositories on a test facade with an in-memory order allocator, so tests never
-/// touch the shared order counter file.
+/// In-memory order allocator so tests never touch the shared order counter file.
 final class TestFacadeChatMessageRepositoryFactory: ChatMessageRepositoryMaking {
     private let storageFacade: StorageFacadeProtocol
     private let orderAllocator: ChatMessageOrderAllocating
