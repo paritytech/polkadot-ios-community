@@ -1,9 +1,5 @@
 import Coinage
-import DurableTransactions
 import Foundation
-import MessageExchangeKit
-import Operation_iOS
-import SubstrateSdk
 import Testing
 @testable import polkadot_app
 
@@ -75,82 +71,5 @@ private extension ContactChatSubmitterTests {
             acceptedAt: Date(timeIntervalSince1970: 100),
             peerLeftAt: peerLeftAt
         )
-    }
-}
-
-private final class SpyMessageStore: ChatMessageTransactionalStoring, @unchecked Sendable {
-    private(set) var saveCount = 0
-
-    func save(
-        _: Chat.LocalMessage,
-        onSaved _: @escaping (any DurableTxRegistrationScope) throws -> Void
-    ) async throws {
-        saveCount += 1
-    }
-}
-
-private struct StubContactsStorage: ContactsLocalStorageServicing {
-    let contact: Chat.Contact?
-
-    func getContact(by _: AccountId) -> BaseOperation<Chat.Contact?> {
-        ClosureOperation<Chat.Contact?> { contact }
-    }
-
-    func getContact(byPushId _: String) -> CompoundOperationWrapper<Chat.Contact?> {
-        fatalError("Not used by ContactChatSubmitter")
-    }
-
-    func getEstablishedContacts() -> BaseOperation<[Chat.Contact]> {
-        fatalError("Not used by ContactChatSubmitter")
-    }
-
-    func updateOugoingSettings(_: [Chat.ContactOutgoingSettings]) -> BaseOperation<Void> {
-        fatalError("Not used by ContactChatSubmitter")
-    }
-
-    func updateVoIPOugoingSettings(_: [Chat.VoIPContactOutgoingSettings]) -> BaseOperation<Void> {
-        fatalError("Not used by ContactChatSubmitter")
-    }
-
-    func updateIncomingSettings(_: [Chat.ContactIncomingSettings]) -> BaseOperation<Void> {
-        fatalError("Not used by ContactChatSubmitter")
-    }
-
-    func updateVoIPIncomingSettings(_: [Chat.VoIPContactIncomingSettings]) -> BaseOperation<Void> {
-        fatalError("Not used by ContactChatSubmitter")
-    }
-
-    func updateDeviceSettings(_: [Chat.ContactDeviceSettings]) -> BaseOperation<Void> {
-        fatalError("Not used by ContactChatSubmitter")
-    }
-}
-
-private struct StubMessageFactory: LocalMessageCreatingOperationMaking {
-    func createTransfer(
-        to _: Chat.Id,
-        memo _: TransferMemo,
-        messageId _: Chat.MessageId
-    ) -> BaseOperation<Void> {
-        fatalError("Not used by ContactChatSubmitter")
-    }
-
-    func transferMessage(
-        to chatId: Chat.Id,
-        memo _: TransferMemo,
-        messageId: Chat.MessageId
-    ) -> Chat.LocalMessage {
-        Chat.LocalMessage.newMessage(to: chatId, content: .text("memo"), messageId: messageId)
-    }
-
-    func createReplyMessageOperation(
-        to _: Chat.Id,
-        text _: String,
-        replyToMessageId _: String
-    ) -> BaseOperation<Void> {
-        fatalError("Not used by ContactChatSubmitter")
-    }
-
-    func send(content _: Chat.LocalMessage.Content, to _: Chat.Id) async throws {
-        fatalError("Not used by ContactChatSubmitter")
     }
 }

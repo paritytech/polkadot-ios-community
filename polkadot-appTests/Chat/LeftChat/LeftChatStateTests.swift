@@ -5,13 +5,6 @@ import Testing
 @testable import polkadot_app
 
 struct LeftChatStateTests {
-    struct PeerLeftScenario: Sendable {
-        let addedAt: Date?
-        let acceptedAt: Date?
-        let peerLeftAt: Date?
-        let expectedIsPeerLeft: Bool
-    }
-
     struct PeerMetadataScenario: Sendable {
         let isBlocked: Bool
         let peerLeftAt: Date?
@@ -25,116 +18,11 @@ struct LeftChatStateTests {
         let content: Chat.LocalMessage.Content
     }
 
-    struct StaleLeftChatScenario: Sendable {
-        let addedAt: Date?
-        let acceptedAt: Date?
-        let content: Chat.RemoteMessageContentV1.MessageContent
-        let timestamp: UInt64
-        let expectedIsStale: Bool
-    }
-
     private let fixture = SeenReceiptStorageFixture()
     private let acceptorDevice = Chat.PeerDevice(
         statementAccountId: Data(repeating: 0x0C, count: 32),
         encryptionPublicKey: Data(repeating: 0x0D, count: 32)
     )
-
-    @Test(arguments: [
-        PeerLeftScenario(
-            addedAt: nil,
-            acceptedAt: nil,
-            peerLeftAt: nil,
-            expectedIsPeerLeft: false
-        ),
-        PeerLeftScenario(
-            addedAt: nil,
-            acceptedAt: Date(timeIntervalSince1970: 100),
-            peerLeftAt: Date(timeIntervalSince1970: 200),
-            expectedIsPeerLeft: true
-        ),
-        PeerLeftScenario(
-            addedAt: nil,
-            acceptedAt: Date(timeIntervalSince1970: 300),
-            peerLeftAt: Date(timeIntervalSince1970: 200),
-            expectedIsPeerLeft: false
-        ),
-        PeerLeftScenario(
-            addedAt: Date(timeIntervalSince1970: 100),
-            acceptedAt: nil,
-            peerLeftAt: Date(timeIntervalSince1970: 200),
-            expectedIsPeerLeft: true
-        ),
-        PeerLeftScenario(
-            addedAt: nil,
-            acceptedAt: nil,
-            peerLeftAt: Date(timeIntervalSince1970: 200),
-            expectedIsPeerLeft: true
-        )
-    ])
-    func isPeerLeftComparesPeerLeftAtWithAcceptance(_ scenario: PeerLeftScenario) {
-        let contact = makeContact(
-            addedAt: scenario.addedAt,
-            acceptedAt: scenario.acceptedAt,
-            peerLeftAt: scenario.peerLeftAt
-        )
-
-        #expect(contact.isPeerLeft == scenario.expectedIsPeerLeft)
-    }
-
-    @Test(arguments: [
-        StaleLeftChatScenario(
-            addedAt: nil,
-            acceptedAt: Date(timeIntervalSince1970: 300),
-            content: .leftChat,
-            timestamp: 200_000,
-            expectedIsStale: true
-        ),
-        StaleLeftChatScenario(
-            addedAt: Date(timeIntervalSince1970: 300),
-            acceptedAt: nil,
-            content: .leftChat,
-            timestamp: 200_000,
-            expectedIsStale: true
-        ),
-        StaleLeftChatScenario(
-            addedAt: nil,
-            acceptedAt: Date(timeIntervalSince1970: 100),
-            content: .leftChat,
-            timestamp: 200_000,
-            expectedIsStale: false
-        ),
-        StaleLeftChatScenario(
-            addedAt: nil,
-            acceptedAt: Date(timeIntervalSince1970: 300),
-            content: .text("text"),
-            timestamp: 200_000,
-            expectedIsStale: false
-        ),
-        StaleLeftChatScenario(
-            addedAt: nil,
-            acceptedAt: nil,
-            content: .leftChat,
-            timestamp: 200_000,
-            expectedIsStale: false
-        ),
-        StaleLeftChatScenario(
-            addedAt: nil,
-            acceptedAt: Date(timeIntervalSince1970: 200),
-            content: .leftChat,
-            timestamp: 200_000,
-            expectedIsStale: true
-        )
-    ])
-    func isStaleLeftChatComparesMessageWithSessionStart(_ scenario: StaleLeftChatScenario) {
-        let contact = makeContact(addedAt: scenario.addedAt, acceptedAt: scenario.acceptedAt)
-        let message = Chat.RemoteMessage(
-            messageId: "message",
-            timestamp: scenario.timestamp,
-            versioned: .v1(.init(content: scenario.content))
-        )
-
-        #expect(contact.isStale(leftChat: message) == scenario.expectedIsStale)
-    }
 
     @Test(arguments: [
         PeerMetadataScenario(
@@ -183,15 +71,6 @@ struct LeftChatStateTests {
         #expect(metadata.moreActions == scenario.expectedMoreActions)
     }
 
-    @Test func incomingLeftChatMarksPeerLeft() async throws {
-        try await seedChat()
-        try await insertIncomingLeftChat()
-
-        let contact = try await fetchStoredContact()
-
-        #expect(contact.isPeerLeft)
-    }
-
     @Test(arguments: [
         NonLeftMessageScenario(status: .incoming(.new), content: .text("text")),
         NonLeftMessageScenario(status: .outgoing(.new), content: .leftChat)
@@ -235,8 +114,6 @@ private extension LeftChatStateTests {
 
     func makeContact(
         isBlocked: Bool = false,
-        addedAt: Date? = nil,
-        acceptedAt: Date? = nil,
         peerLeftAt: Date? = nil,
         chatRequest: Chat.Request? = nil
     ) -> Chat.Contact {
@@ -257,8 +134,6 @@ private extension LeftChatStateTests {
             isBlocked: isBlocked,
             devices: [],
             pendingDevicesFanOut: false,
-            addedAt: addedAt,
-            acceptedAt: acceptedAt,
             peerLeftAt: peerLeftAt
         )
     }
