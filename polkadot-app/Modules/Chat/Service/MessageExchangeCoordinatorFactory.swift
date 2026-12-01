@@ -108,8 +108,7 @@ extension MessageExchangeCoordinatorFactory: MessageExchangeCoordinatorMaking {
                 operationQueue: operationQueue,
                 logger: logger
             ),
-            statementStoreMonitor: statementStoreMonitor,
-            leftChatBackfill: LeftChatBackfillService(storageFacade: storageFacade)
+            statementStoreMonitor: statementStoreMonitor
         )
     }
 
