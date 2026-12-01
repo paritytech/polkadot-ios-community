@@ -29,11 +29,13 @@ struct PaymentAssetConfigTests {
         #expect(config.wideIconURL == nil)
     }
 
-    @Test("An object with nothing usable reads as not published")
-    func emptyObjectIsNil() throws {
-        #expect(try makeConfig("{}") == nil)
-        #expect(try makeConfig(#"{ "symbol": "  ", "iconSquareUrl": "" }"#) == nil)
-        #expect(try makeConfig(#"{ "unrelated": ["value"] }"#) == nil)
+    @Test("An object with nothing usable reads as not published", arguments: [
+        "{}",
+        #"{ "symbol": "  ", "iconSquareUrl": "" }"#,
+        #"{ "unrelated": ["value"] }"#
+    ])
+    func emptyObjectIsNil(json: String) throws {
+        #expect(try makeConfig(json) == nil)
     }
 
     @Test("Only absolute web URLs are accepted as logos")
