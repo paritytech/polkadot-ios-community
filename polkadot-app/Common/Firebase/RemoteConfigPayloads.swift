@@ -1,7 +1,6 @@
 import Foundation
 
-/// Remote config JSON objects shared with Android. Decoded with `JSONDecoder`, which ignores keys
-/// a model does not declare, so a payload extended with new fields keeps working in older apps.
+// Undeclared keys are ignored on decode, so fields added to a shared payload don't break older apps.
 struct FundingConfigPayload: Decodable {
     let onrampUrl: String?
     let offrampUrl: String?

@@ -168,16 +168,13 @@ private extension FirebaseApplicationService {
         return URL(string: value)
     }
 
-    /// Passed through as published: `{ "onrampUrl": "getcash.dot", "offrampUrl": "https://getcash.dot/offramp" }`.
     func fundingConfigValue(_ field: KeyPath<FundingConfigPayload, String?>) -> String? {
         let config: FundingConfigPayload? = payload(for: .fundingConfig)
         guard let value = config?[keyPath: field], !value.isEmpty else { return nil }
         return value
     }
 
-    /// Decoded to an EVM address here so consumers never see a malformed one. A delivered address that
-    /// cannot be used is a config mistake, not a payload still on its way: both stall registration,
-    /// only the log tells them apart.
+    /// An unusable address stalls registration just like a missing one; only the log tells them apart.
     func accountDataStoreContractAddress() -> EvmAddress? {
         let config: AccountDataStoreConfigPayload? = payload(for: .accountDataStoreConfig)
         guard let hex = config?.contractAddress, !hex.isEmpty else { return nil }
