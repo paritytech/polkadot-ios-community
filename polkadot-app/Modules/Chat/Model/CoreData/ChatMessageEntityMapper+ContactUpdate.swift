@@ -79,7 +79,9 @@ private extension ChatMessageEntityMapper {
             return
         }
 
-        chatEntity.contact?.peerLeftAt = Date()
+        let now = Date()
+        chatEntity.contact?.peerLeftAt = now
+        chatEntity.contact?.modifiedAt = now
     }
 
     func updateMessageStatus(
