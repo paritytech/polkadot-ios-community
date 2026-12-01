@@ -232,6 +232,7 @@ private extension SearchAccountInteractor {
         )
     }
 
+    /// One lookup per row is fine: `AccountSearchComposer` caps the recent section at `maxRecent` (5) rows.
     func recentPeerLeftAccountIds(in sections: SearchAccountSections) async -> Set<AccountId> {
         var leftAccountIds = Set<AccountId>()
 
