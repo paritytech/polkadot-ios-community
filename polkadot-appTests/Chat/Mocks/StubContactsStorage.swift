@@ -10,6 +10,10 @@ struct StubContactsStorage: ContactsLocalStorageServicing {
         ClosureOperation<Chat.Contact?> { contact }
     }
 
+    func getContacts(by _: [AccountId]) -> BaseOperation<[Chat.Contact]> {
+        fatalError("Not used by ContactChatSubmitter")
+    }
+
     func getContact(byPushId _: String) -> CompoundOperationWrapper<Chat.Contact?> {
         fatalError("Not used by ContactChatSubmitter")
     }

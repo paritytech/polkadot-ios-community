@@ -232,29 +232,20 @@ private extension SearchAccountInteractor {
         )
     }
 
-    /// One lookup per row is fine: `AccountSearchComposer` caps the recent section at `maxRecent` (5) rows.
+    /// A failed lookup is logged and treated as no left chats, so the rows stay selectable.
     func recentPeerLeftAccountIds(in sections: SearchAccountSections) async -> Set<AccountId> {
-        var leftAccountIds = Set<AccountId>()
+        let accountIds = sections.recent.map(\.payload.recentContact.accountID)
 
-        for row in sections.recent {
-            let accountId = row.payload.recentContact.accountID
-
-            if await isPeerLeft(accountId: accountId) {
-                leftAccountIds.insert(accountId)
-            }
+        guard !accountIds.isEmpty else {
+            return []
         }
 
-        return leftAccountIds
-    }
-
-    /// A failed lookup is logged and treated as not left, so the row stays selectable.
-    func isPeerLeft(accountId: AccountId) async -> Bool {
         do {
-            let contact = try await contactsStorage.getContact(by: accountId).asyncExecute()
-            return contact?.isPeerLeft == true
+            let contacts = try await contactsStorage.getContacts(by: accountIds).asyncExecute()
+            return Set(contacts.filter(\.isPeerLeft).map(\.accountId))
         } catch {
             logger.error("Peer-left lookup failed: \(error)")
-            return false
+            return []
         }
     }
 
