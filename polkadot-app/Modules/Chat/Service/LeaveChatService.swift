@@ -17,12 +17,12 @@ final class LeaveChatService {
     private let chatRepository: AnyDataProviderRepository<Chat.LocalModel>
     private let contactRepository: AnyDataProviderRepository<Chat.Contact>
     private let removalCleanupService: ChatRemovalCleanupServicing
-    private let callCoordinator: CallCoordinating?
+    private let callCoordinator: CallCoordinating
 
     init(
         outboxService: ChatOutboxServicing,
         removalCleanupService: ChatRemovalCleanupServicing,
-        callCoordinator: CallCoordinating?,
+        callCoordinator: CallCoordinating,
         storageFacade: StorageFacadeProtocol = UserDataStorageFacade.shared
     ) {
         self.outboxService = outboxService
@@ -53,7 +53,7 @@ extension LeaveChatService: LeaveChatServicing {
             throw LeaveChatServiceError.personChatExpected
         }
 
-        await callCoordinator?.endCall(withPeer: contact.accountId)
+        await callCoordinator.endCall(withPeer: contact.accountId)
 
         if !contact.isPeerLeft {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in

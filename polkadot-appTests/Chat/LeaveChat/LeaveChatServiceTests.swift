@@ -66,7 +66,7 @@ private extension LeaveChatServiceTests {
         ChatSigningConsentStore(storageFacade: facade, dateProvider: MockDateProvider())
     }
 
-    func makeService(callCoordinator: CallCoordinating? = nil) -> LeaveChatService {
+    func makeService(callCoordinator: CallCoordinating = SpyCallCoordinator()) -> LeaveChatService {
         LeaveChatService(
             outboxService: StubLeaveOutbox(),
             removalCleanupService: ChatRemovalCleanupService(
