@@ -117,19 +117,6 @@ private extension LeaveChatServiceTests {
     }
 }
 
-private final class SpyCallCoordinator: CallCoordinating {
-    private(set) var endedPeers: [AccountId] = []
-
-    func endCall(withPeer accountId: AccountId) async {
-        endedPeers.append(accountId)
-    }
-
-    func handleIncomingCall(in _: Chat.RemoteMessage, from _: CallPeer) async {}
-    func handleDeliveredCall(in _: Chat.RemoteMessage, to _: CallPeer) async {}
-    func handleSentCall(in _: Chat.RemoteMessage, to _: CallPeer) async {}
-    func initiateCall(with _: CallPeer, callType _: ChatCallType) {}
-}
-
 private final class StubLeaveOutbox: ChatOutboxServicing {
     var exchangeService: AnyMessageExchangeService<Chat.OpaqueMessage>?
 
