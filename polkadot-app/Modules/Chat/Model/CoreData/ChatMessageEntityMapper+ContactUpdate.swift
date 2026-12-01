@@ -70,7 +70,12 @@ private extension ChatMessageEntityMapper {
         messageState: MessageState,
         chatEntity: CDChat
     ) {
-        guard messageState.isNew, message.status.isIncoming, case .leftChat = message.content else {
+        guard
+            messageState.isNew,
+            message.creationSource == .localDevice,
+            message.status.isIncoming,
+            case .leftChat = message.content
+        else {
             return
         }
 
