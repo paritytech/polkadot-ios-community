@@ -71,6 +71,7 @@ private extension LeaveChatServiceTests {
             removalCleanupService: ChatRemovalCleanupService(
                 allowanceCleanupService: cleanupService,
                 signingConsentStore: consentStore(),
+                notificationsCleaner: StubPushNotificationsCleaner(),
                 storageFacade: facade
             ),
             callCoordinator: callCoordinator,
