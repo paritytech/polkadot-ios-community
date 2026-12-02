@@ -28,6 +28,10 @@ on:
         required: false
         type: string
         default: ""
+      run_unit_tests:
+        required: false
+        type: boolean
+        default: true
       run_allure_tests:
         description: "Trigger the Allure TestOps launch. One launch per run — a caller invoking this workflow twice must enable it on a single leg."
         required: false
@@ -232,6 +236,7 @@ jobs:
           external_group_name: ${{ inputs.external_group_name }}
           build_number: ${{ needs.prepare_build_metadata.outputs.build_number }}
           build_configuration: ${{ inputs.build_configuration }}
+          run_unit_tests: ${{ inputs.run_unit_tests }}
           asc_key_id: ${{ secrets.ASC_KEY_ID }}
           asc_issuer_id: ${{ secrets.ASC_ISSUER_ID }}
           asc_key_base64: ${{ secrets.ASC_KEY_BASE64 }}

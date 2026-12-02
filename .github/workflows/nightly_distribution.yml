@@ -25,6 +25,7 @@ jobs:
       build_configuration: "Nightly"
       distribute_to_external_group: true
       external_group_name: "Daily test builds"
+      run_unit_tests: false
     secrets: inherit
 
   # A nightly run ships the same commit to both apps: the production one (via the Nightly
@@ -46,6 +47,8 @@ jobs:
       # Both legs build the same commit against the same test plan, so the Nightly leg
       # owns the single Allure launch.
       run_allure_tests: false
+      # CI runner capacity: nightly skips unit tests; PR checks already cover the merged commits.
+      run_unit_tests: false
     secrets: inherit
 
   auto_merge:

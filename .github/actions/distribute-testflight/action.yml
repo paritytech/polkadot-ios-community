@@ -37,6 +37,11 @@ inputs:
     required: false
     default: "true"
 
+  run_unit_tests:
+    description: "Whether to run unit tests before the archive"
+    required: false
+    default: "true"
+
   release_notes:
     description: "Release notes for TestFlight"
     required: false
@@ -112,12 +117,14 @@ runs:
         meld_basic_auth_token: ${{ inputs.meld_basic_auth_token }}
 
     - name: Configure Google services for tests
+      if: ${{ inputs.run_unit_tests == 'true' }}
       uses: ./.github/actions/configure-google-services
       with:
         google_service_info_base64: ${{ inputs.google_service_info_dev_base64 }}
         expected_bundle_id: io.parity.polkadotapp.develop
 
     - name: Run tests
+      if: ${{ inputs.run_unit_tests == 'true' }}
       shell: bash
       env:
         RUN_IN_CI: ${{ inputs.run_in_ci }}
