@@ -3754,7 +3754,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hey, are you going to Web3 Summit? 🎉"
+            "value" : "Where should we go next? 🌍"
           }
         }
       }
@@ -3765,7 +3765,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Of course! You?"
+            "value" : "You pick. I'll pack."
           }
         }
       }
@@ -3776,7 +3776,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wouldn't miss it 👋 See you there!"
+            "value" : "I have a few places in mind ✨"
           }
         }
       }
@@ -3798,7 +3798,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pick a theme that feels like yours. You stay in control."
+            "value" : "Pick the theme that feels like you. You can move anytime in Settings."
           }
         }
       }
@@ -3809,7 +3809,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claim your interface"
+            "value" : "Make Yourself at Home"
           }
         }
       }
