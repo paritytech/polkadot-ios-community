@@ -137,7 +137,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recover Polkadot ID"
+            "value" : "Restore Account"
           }
         }
       }
@@ -148,7 +148,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restore Polkadot ID from 12 or 24 word secret recovery phrase"
+            "value" : "Enter your 12 or 24-word recovery phrase"
           }
         }
       }
@@ -159,7 +159,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Please edit your secret recovery phrase and try again"
+            "value" : "Check the words and their order, then try again."
           }
         }
       }
@@ -170,7 +170,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Please enter the correct\nSecret Recovery Phrase"
+            "value" : "That recovery phrase didn't work"
           }
         }
       }
@@ -181,7 +181,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Secret recovery phrase"
+            "value" : "Recovery phrase"
           }
         }
       }
@@ -192,7 +192,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recover Polkadot ID"
+            "value" : "Restore Your Account"
           }
         }
       }
@@ -291,7 +291,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Authenticate to access your Polkadot ID"
+            "value" : "Verify it's you to access your account"
           }
         }
       }
@@ -368,7 +368,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Secret Recovery Phrase"
+            "value" : "View Recovery Phrase"
           }
         }
       }
@@ -379,7 +379,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your account is backed up to iCloud. If you lose your device or get a new one, you’ll be able to recover the account."
+            "value" : "Your account is backed up to iCloud. If you lose your device or get a new one, you’ll be able to restore it."
           }
         }
       }
@@ -1366,7 +1366,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Polkadot account recovered"
+            "value" : "Account Restored"
           }
         }
       }
@@ -2788,7 +2788,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recovering Polkadot account"
+            "value" : "Restoring your account"
           }
         }
       }
@@ -3031,7 +3031,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Make sure no one can see your screen and do not take a screenshot"
+            "value" : "Make sure no one can see your screen, and don't take a screenshot"
           }
         }
       }
@@ -3064,7 +3064,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Never share your recovery phrase or enter it into apps or websites."
+            "value" : "Never share your recovery phrase or enter it into other apps or websites."
           }
         }
       }
