@@ -43,7 +43,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Payments backup"
+            "value" : "Payments Backup"
           }
         }
       }
@@ -79,7 +79,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In progress"
+            "value" : "In Progress"
           }
         }
       }
@@ -544,7 +544,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancel request"
+            "value" : "Cancel Request"
           }
         }
       }
@@ -555,7 +555,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep request"
+            "value" : "Keep Request"
           }
         }
       }
@@ -588,7 +588,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancel request?"
+            "value" : "Cancel Request?"
           }
         }
       }
@@ -720,7 +720,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View edit history"
+            "value" : "View Edit History"
           }
         }
       }
@@ -980,7 +980,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use username"
+            "value" : "Use Username"
           }
         }
       }
@@ -991,7 +991,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not now"
+            "value" : "Not Now"
           }
         }
       }
@@ -1024,7 +1024,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send from your username?"
+            "value" : "Send from Your Username?"
           }
         }
       }
@@ -1245,7 +1245,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add your first contact"
+            "value" : "Add Your First Contact"
           }
         }
       }
@@ -1509,7 +1509,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pick your new username"
+            "value" : "Pick Your New Username"
           }
         }
       }
@@ -1762,7 +1762,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copy to clipboard"
+            "value" : "Copy to Clipboard"
           }
         }
       }
@@ -1839,7 +1839,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep request"
+            "value" : "Keep Request"
           }
         }
       }
@@ -1872,7 +1872,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Decline chat request?"
+            "value" : "Decline Chat Request?"
           }
         }
       }
@@ -2114,7 +2114,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter amount"
+            "value" : "Enter Amount"
           }
         }
       }
@@ -2301,7 +2301,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan with a camera"
+            "value" : "Scan with a Camera"
           }
         }
       }
@@ -2334,7 +2334,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leave chat"
+            "value" : "Leave Chat"
           }
         }
       }
@@ -2367,7 +2367,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leave chat?"
+            "value" : "Leave Chat?"
           }
         }
       }
@@ -2433,7 +2433,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How it works"
+            "value" : "How It Works"
           }
         }
       }
@@ -2466,7 +2466,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Link a new device"
+            "value" : "Link a New Device"
           }
         }
       }
@@ -2555,7 +2555,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Message details"
+            "value" : "Message Details"
           }
         }
       }
@@ -2799,7 +2799,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Try again"
+            "value" : "Try Again"
           }
         }
       }
@@ -2954,7 +2954,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send to yourself"
+            "value" : "Send to Yourself"
           }
         }
       }
@@ -2965,7 +2965,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No recent searches"
+            "value" : "No Recent Searches"
           }
         }
       }
@@ -2976,7 +2976,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No results for\n“%1$(username)@”"
+            "value" : "No Results for\n“%1$(username)@”"
           }
         }
       }
@@ -2987,7 +2987,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recent chats"
+            "value" : "Recent Chats"
           }
         }
       }
@@ -3020,7 +3020,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recovery phrase"
+            "value" : "Recovery Phrase"
           }
         }
       }
@@ -3053,7 +3053,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show recovery phrase"
+            "value" : "Show Recovery Phrase"
           }
         }
       }
@@ -3152,7 +3152,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Blocked users"
+            "value" : "Blocked Users"
           }
         }
       }
@@ -3163,7 +3163,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contact us"
+            "value" : "Contact Us"
           }
         }
       }
@@ -3207,7 +3207,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Privacy policy"
+            "value" : "Privacy Policy"
           }
         }
       }
@@ -3218,7 +3218,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tab bar labels"
+            "value" : "Tab Bar Labels"
           }
         }
       }
@@ -3229,7 +3229,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Terms of use"
+            "value" : "Terms of Use"
           }
         }
       }
@@ -3555,7 +3555,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Security & privacy"
+            "value" : "Security & Privacy"
           }
         }
       }
@@ -3588,7 +3588,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open chat"
+            "value" : "Open Chat"
           }
         }
       }
@@ -3820,7 +3820,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Transaction details"
+            "value" : "Transaction Details"
           }
         }
       }
@@ -3853,7 +3853,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All users"
+            "value" : "All Users"
           }
         }
       }
@@ -3864,7 +3864,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My contacts"
+            "value" : "My Contacts"
           }
         }
       }
@@ -3875,7 +3875,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Previous payments"
+            "value" : "Previous Payments"
           }
         }
       }
@@ -3930,7 +3930,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send payment"
+            "value" : "Send Payment"
           }
         }
       }
@@ -3941,7 +3941,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send payment"
+            "value" : "Send Payment"
           }
         }
       }
@@ -4084,7 +4084,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ID card"
+            "value" : "ID Card"
           }
         }
       }

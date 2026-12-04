@@ -18,7 +18,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Amount too low"
+            "value": "Amount Too Low"
           }
         }
       }
@@ -73,7 +73,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invalid recipient"
+            "value": "Invalid Recipient"
           }
         }
       }

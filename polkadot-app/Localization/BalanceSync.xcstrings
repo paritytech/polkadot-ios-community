@@ -20,7 +20,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yes, I'm done"
+            "value" : "Yes, I'm Done"
           }
         }
       }
@@ -56,7 +56,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Done updating your\nbalance?"
+            "value" : "Done Updating Your\nBalance?"
           }
         }
       }
@@ -80,7 +80,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balance restored"
+            "value" : "Balance Restored"
           }
         }
       }
@@ -92,7 +92,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Why update?"
+            "value" : "Why Update?"
           }
         }
       }

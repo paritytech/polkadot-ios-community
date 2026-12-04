@@ -62,7 +62,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account access"
+            "value": "Account Access"
           }
         }
       }
@@ -172,7 +172,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "External links"
+            "value": "External Links"
           }
         }
       }
@@ -183,7 +183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chain transactions"
+            "value": "Chain Transactions"
           }
         }
       }
@@ -194,7 +194,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Network access"
+            "value": "Network Access"
           }
         }
       }
@@ -205,7 +205,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preimage submission"
+            "value": "Preimage Submission"
           }
         }
       }
@@ -216,7 +216,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Statement submission"
+            "value": "Statement Submission"
           }
         }
       }
@@ -227,7 +227,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "User identity"
+            "value": "User Identity"
           }
         }
       }
@@ -899,7 +899,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No open apps"
+            "value": "No Open Apps"
           }
         }
       }
