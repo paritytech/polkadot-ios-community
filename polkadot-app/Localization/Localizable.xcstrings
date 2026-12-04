@@ -1234,7 +1234,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap + below to find someone by\nusername"
+            "value" : "Find them by QR code or username.\nThe scan button below does both."
           }
         }
       }
