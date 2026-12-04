@@ -2755,7 +2755,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Type username or wallet address"
+            "value" : "Type username"
           }
         }
       }
