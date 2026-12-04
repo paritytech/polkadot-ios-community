@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Words here about what to do!"
+            "value": "Something went wrong and the funding didn't finish. Email support for help."
           }
         }
       }
@@ -40,7 +40,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funding via payment card can take between 5 minutes and several hours. Please check back later."
+            "value": "Funding by card can take anywhere from 5 minutes to several hours. Check back later."
           }
         }
       }
@@ -51,7 +51,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for DOT on your account"
+            "value": "Waiting for DOT to arrive in your account"
           }
         }
       }
