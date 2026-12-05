@@ -8,16 +8,9 @@ public extension ResourcesPallet {
         StorageCodingPath(moduleName: name, itemName: "Consumers")
     }
 
+    // TODO: remove with the legacy consumer registration payload once every People runtime drops it
     static var usernameOwnerOf: StorageCodingPath {
         StorageCodingPath(moduleName: name, itemName: "UsernameOwnerOf")
-    }
-
-    static var usernameReservationQueue: StorageCodingPath {
-        StorageCodingPath(moduleName: name, itemName: "UsernameReservationQueue")
-    }
-
-    static var usernameReservationDuration: StorageCodingPath {
-        StorageCodingPath(moduleName: name, itemName: "UsernameReservationDuration")
     }
 
     static var statementStoreAllowances: StorageCodingPath {

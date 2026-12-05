@@ -6,19 +6,10 @@ import Operation_iOS
 import ChainStore
 
 public protocol ResourcesPalletOperationMaking {
-    func makeConsumerWrapperByUsername(
-        _ usernameClosure: @escaping () throws -> Data,
-        blockHash: BlockHashData?
-    ) -> CompoundOperationWrapper<ResourcesPallet.ConsumerWithAccountId?>
-
     func makeConsumerWrapperByAccountId(
         _ accountIdClosure: @escaping () throws -> [AccountId],
         blockHash: BlockHashData?
     ) -> CompoundOperationWrapper<[ResourcesPallet.ConsumerWithAccountId]>
-}
-
-enum ResourcesPalletOperationMakerError: Error {
-    case invalidUsernameBytes(String)
 }
 
 public final class ResourcesPalletOperationFactory {
@@ -84,93 +75,9 @@ private extension ResourcesPalletOperationFactory {
 
         return fetchWrapper.insertingTail(operation: mappingOperation)
     }
-
-    func createUsernameOwnerInfoWrapper(
-        usernameClosure: @escaping () throws -> Data,
-        connection: JSONRPCEngine,
-        codingFactoryOperation: BaseOperation<RuntimeCoderFactoryProtocol>,
-        blockHash: BlockHashData?
-    ) -> CompoundOperationWrapper<AccountId?> {
-        let fetchWrapper: CompoundOperationWrapper<[StorageResponse<BytesCodable>]>
-
-        fetchWrapper = storageRequestFactory.queryItems(
-            engine: connection,
-            keyParams: {
-                let username = try usernameClosure()
-                return [BytesCodable(wrappedValue: username)]
-            },
-            factory: { try codingFactoryOperation.extractNoCancellableResultData() },
-            storagePath: ResourcesPallet.usernameOwnerOf,
-            at: blockHash
-        )
-
-        let mapOperation = ClosureOperation<AccountId?> {
-            try fetchWrapper.targetOperation.extractNoCancellableResultData().first?.value?.wrappedValue
-        }
-
-        mapOperation.addDependency(fetchWrapper.targetOperation)
-
-        return fetchWrapper.insertingTail(operation: mapOperation)
-    }
 }
 
 extension ResourcesPalletOperationFactory: ResourcesPalletOperationMaking {
-    public func makeConsumerWrapperByUsername(
-        _ usernameClosure: @escaping () throws -> Data,
-        blockHash: BlockHashData?
-    ) -> CompoundOperationWrapper<ResourcesPallet.ConsumerWithAccountId?> {
-        do {
-            let connection = try chainRegistry.getRpcConnectionOrError(for: chainId)
-            let runtimeService = try chainRegistry.getRuntimeCodingServiceOrError(for: chainId)
-
-            let codingFactoryOperation = runtimeService.fetchCoderFactoryOperation()
-
-            let accountIdByUsernameWrapper = createUsernameOwnerInfoWrapper(
-                usernameClosure: usernameClosure,
-                connection: connection,
-                codingFactoryOperation: codingFactoryOperation,
-                blockHash: blockHash
-            )
-
-            accountIdByUsernameWrapper.addDependency(operations: [codingFactoryOperation])
-
-            let consumerWrapper = OperationCombiningService<
-                ResourcesPallet.ConsumerWithAccountId?
-            >.compoundNonOptionalWrapper(
-                operationQueue: operationQueue
-            ) {
-                let optAccountId = try accountIdByUsernameWrapper.targetOperation.extractNoCancellableResultData()
-
-                guard let accountId = optAccountId else {
-                    return .createWithResult(nil)
-                }
-
-                let fetchWrapper = self.createConsumerInfoWrapper(
-                    accountIdClosure: { [accountId] },
-                    connection: connection,
-                    codingFactoryOperation: codingFactoryOperation,
-                    blockHash: blockHash
-                )
-
-                let mapOperation = ClosureOperation<ResourcesPallet.ConsumerWithAccountId?> {
-                    try fetchWrapper.targetOperation.extractNoCancellableResultData().first
-                }
-
-                mapOperation.addDependency(fetchWrapper.targetOperation)
-
-                return fetchWrapper.insertingTail(operation: mapOperation)
-            }
-
-            consumerWrapper.addDependency(wrapper: accountIdByUsernameWrapper)
-
-            return consumerWrapper
-                .insertingHead(operations: accountIdByUsernameWrapper.allOperations)
-                .insertingHead(operations: [codingFactoryOperation])
-        } catch {
-            return .createWithError(error)
-        }
-    }
-
     public func makeConsumerWrapperByAccountId(
         _ accountIdClosure: @escaping () throws -> [AccountId],
         blockHash: BlockHashData?

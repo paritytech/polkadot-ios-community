@@ -7,11 +7,14 @@ enum IdentityServiceError: Error {
     case accountNotFound
 }
 
+/// Reads account usernames from **DotnsGateway.AccountNames**.
 protocol IdentityServiceProtocol {
-    /// Creates a subscription to **Identity.UsernameOf** storage
+    /// Subscribes to the preferred username: the full one if registered, otherwise the lite one.
     func subscribe(to accountId: AccountId) -> AnyPublisher<Username?, Error>
-    /// Creates a one-time query to **Identity.UsernameOf** storage
+    /// Queries the preferred username once: the full one if registered, otherwise the lite one.
     func username(for accountId: AccountId) -> AnyPublisher<Username?, Error>
+    /// Queries once the lite username the account claimed on a device.
+    func liteUsername(for accountId: AccountId) -> AnyPublisher<Username?, Error>
 }
 
 final class IdentityService: BaseSubscriptionService {}
@@ -20,41 +23,50 @@ extension IdentityService: IdentityServiceProtocol {
     func subscribe(
         to accountId: AccountId
     ) -> AnyPublisher<Username?, any Error> {
-        let path = ResourcesPallet.Storage.consumers(accountId)
-        let username: AnyPublisher<ResourcesPallet.ConsumerInfo?, Error> = subscription(
+        let path = DotnsGatewayPallet.Storage.accountNames(accountId)
+        let record: AnyPublisher<DotnsGatewayPallet.AccountNameRecord?, Error> = subscription(
             request: path.batchStorageRequest(mapping: nil)
         )
-        let retVal: AnyPublisher<Data?, Error> = username
-            .compactMap { $0 }
-            .map(\.username)
-            .eraseToAnyPublisher()
 
-        return retVal
-            .map {
-                $0.flatMap { Username(rawData: $0) }
-            }
+        return record
+            .compactMap { $0 }
+            .map { $0.preferredLabel.flatMap { Username(rawData: $0) } }
             .eraseToAnyPublisher()
     }
 
     func username(
         for accountId: AccountId
     ) -> AnyPublisher<Username?, any Error> {
-        let username: AnyPublisher<ResourcesPallet.ConsumerInfo?, Error> = queryStorage(
-            at: ResourcesPallet.Storage.consumers(accountId),
+        accountNames(for: accountId)
+            .map { $0?.preferredLabel.flatMap { Username(rawData: $0) } }
+            .eraseToAnyPublisher()
+    }
+
+    func liteUsername(
+        for accountId: AccountId
+    ) -> AnyPublisher<Username?, any Error> {
+        accountNames(for: accountId)
+            .map { $0?.lite.flatMap { Username(rawData: $0.label) } }
+            .eraseToAnyPublisher()
+    }
+}
+
+private extension IdentityService {
+    func accountNames(
+        for accountId: AccountId
+    ) -> AnyPublisher<DotnsGatewayPallet.AccountNameRecord?, any Error> {
+        let record: AnyPublisher<DotnsGatewayPallet.AccountNameRecord?, Error> = queryStorage(
+            at: DotnsGatewayPallet.Storage.accountNames(accountId),
             params: [BytesCodable(wrappedValue: accountId)]
         )
-        let retVal: AnyPublisher<Data?, Error> = username
+
+        return record
             .tryCatch { error in
                 guard case SubscriptionServiceError.noData = error else {
                     throw error
                 }
-                return Just<ResourcesPallet.ConsumerInfo?>(nil).setFailureType(to: Error.self)
+                return Just<DotnsGatewayPallet.AccountNameRecord?>(nil).setFailureType(to: Error.self)
             }
-            .map { $0?.username }
-            .eraseToAnyPublisher()
-
-        return retVal
-            .map { $0.flatMap { Username(rawData: $0) } }
             .eraseToAnyPublisher()
     }
 }

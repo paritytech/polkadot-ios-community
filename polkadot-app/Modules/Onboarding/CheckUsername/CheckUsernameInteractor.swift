@@ -32,7 +32,7 @@ extension CheckUsernameInteractor: CheckUsernameInteractorInputProtocol {
         do {
             let accountId = try selectedWallet.getRawPublicKey()
 
-            return identityService.username(for: accountId)
+            return identityService.liteUsername(for: accountId)
                 .timeout(
                     lookupTimeout,
                     scheduler: DispatchQueue.main,

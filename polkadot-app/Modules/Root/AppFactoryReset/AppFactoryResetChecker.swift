@@ -30,7 +30,7 @@
                 return
             }
 
-            cancellable = identityService.username(for: accountId)
+            cancellable = identityService.liteUsername(for: accountId)
                 .receive(on: DispatchQueue.main)
                 .sink(
                     receiveCompletion: { result in

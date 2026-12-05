@@ -17,12 +17,17 @@ struct LitePersonSigningPayloadTests {
         )
     ]
 
+    static let formats: [ConsumerRegistrationFormat] = [.withUsername, .accountOnly]
+
     let attester = Data(repeating: 0x33, count: 32)
     let usernameBase = "alice"
     let signedAt: UInt64 = 1_700_000_000
 
-    @Test(arguments: contexts)
-    func accountSignaturesCoverContextThenMessage(contexts: AccountSigningContexts) throws {
+    @Test(arguments: contexts, formats)
+    func accountSignaturesCoverContextThenMessage(
+        contexts: AccountSigningContexts,
+        format: ConsumerRegistrationFormat
+    ) throws {
         let entropyManager = try FixedRootEntropyManager(entropy: Data.randomOrError(of: 32))
         let factory = try LitePersonParamsFactory(
             mainWallet: DynamicDerivedWallet(derivationPath: "//wallet", entropyManager: entropyManager),
@@ -35,13 +40,14 @@ struct LitePersonSigningPayloadTests {
             attester: attester,
             signedAt: signedAt,
             reservedUsername: usernameBase,
-            signingContexts: contexts
+            signingRuntime: LitePersonSigningRuntime(contexts: contexts, consumerRegistrationFormat: format)
         )
         let messages = try factory.signingMessages(
             for: usernameBase,
             attester: attester,
             signedAt: signedAt,
-            reservedUsername: usernameBase
+            reservedUsername: usernameBase,
+            consumerRegistrationFormat: format
         )
 
         let verifier = AccountSignatureVerifier(accountId: params.litePerson.accountId)
