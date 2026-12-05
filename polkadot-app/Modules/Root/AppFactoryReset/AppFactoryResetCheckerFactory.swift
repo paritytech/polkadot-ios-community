@@ -9,12 +9,12 @@
 
     struct AppFactoryResetCheckerFactory: AppFactoryResetCheckerFactoryProtocol {
         let operationQueue: OperationQueue
-        let assetHubChain: ChainModel.Id
+        let identityChain: ChainModel.Id
 
         func makeChecker(chainRegistry: ChainRegistryProtocol) -> AppFactoryResetChecker {
             let identityService = IdentityService(
                 chainRegistry: chainRegistry,
-                chain: assetHubChain,
+                chain: identityChain,
                 operationQueue: operationQueue,
                 logger: Logger.shared
             )

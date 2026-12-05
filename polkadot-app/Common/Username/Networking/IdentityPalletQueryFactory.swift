@@ -85,17 +85,19 @@ extension IdentityPalletQueryFactory: IdentityPalletQueryFactoryProtocol {
     ) -> CompoundOperationWrapper<[Username?]> {
         let codingFactoryOperation = runtimeProvider.fetchCoderFactoryOperation()
 
-        let wrapper: CompoundOperationWrapper<[StorageResponse<DotnsGatewayPallet.AccountNameRecord>]>
-        wrapper = storageRequestFactory.queryItems(
-            engine: connection,
-            keyParams: { accountIds.map { BytesCodable(wrappedValue: $0) } },
-            factory: { try codingFactoryOperation.extractNoCancellableResultData() },
-            storagePath: DotnsGatewayPallet.accountNames
-        )
+        let path = DotnsGatewayPallet.Storage.accountNames(Data())
+        let wrapper: CompoundOperationWrapper<[StorageResponse<DotnsGatewayPallet.AccountNameRecord>]> =
+            storageRequestFactory
+                .queryItems(
+                    engine: connection,
+                    keyParams: { accountIds.map { BytesCodable(wrappedValue: $0) } },
+                    factory: { try codingFactoryOperation.extractNoCancellableResultData() },
+                    storagePath: path()
+                )
         let toUsername: ClosureOperation<[Username?]> = ClosureOperation {
             let responses = try wrapper.targetOperation.extractNoCancellableResultData()
             return responses.map {
-                guard let data = $0.value?.preferredLabel else {
+                guard let data = $0.value?.username else {
                     return nil
                 }
                 return Username(rawData: data)

@@ -7,14 +7,11 @@ enum IdentityServiceError: Error {
     case accountNotFound
 }
 
-/// Reads account usernames from **DotnsGateway.AccountNames**.
 protocol IdentityServiceProtocol {
-    /// Subscribes to the preferred username: the full one if registered, otherwise the lite one.
+    /// Creates a subscription to **DotnsGateway.AccountNames** storage
     func subscribe(to accountId: AccountId) -> AnyPublisher<Username?, Error>
-    /// Queries the preferred username once: the full one if registered, otherwise the lite one.
+    /// Creates a one-time query to **DotnsGateway.AccountNames** storage
     func username(for accountId: AccountId) -> AnyPublisher<Username?, Error>
-    /// Queries once the lite username the account claimed on a device.
-    func liteUsername(for accountId: AccountId) -> AnyPublisher<Username?, Error>
 }
 
 final class IdentityService: BaseSubscriptionService {}
@@ -29,32 +26,13 @@ extension IdentityService: IdentityServiceProtocol {
         )
 
         return record
-            .compactMap { $0 }
-            .map { $0.preferredLabel.flatMap { Username(rawData: $0) } }
+            .map { $0?.username.flatMap(Username.init(rawData:)) }
             .eraseToAnyPublisher()
     }
 
     func username(
         for accountId: AccountId
     ) -> AnyPublisher<Username?, any Error> {
-        accountNames(for: accountId)
-            .map { $0?.preferredLabel.flatMap { Username(rawData: $0) } }
-            .eraseToAnyPublisher()
-    }
-
-    func liteUsername(
-        for accountId: AccountId
-    ) -> AnyPublisher<Username?, any Error> {
-        accountNames(for: accountId)
-            .map { $0?.lite.flatMap { Username(rawData: $0.label) } }
-            .eraseToAnyPublisher()
-    }
-}
-
-private extension IdentityService {
-    func accountNames(
-        for accountId: AccountId
-    ) -> AnyPublisher<DotnsGatewayPallet.AccountNameRecord?, any Error> {
         let record: AnyPublisher<DotnsGatewayPallet.AccountNameRecord?, Error> = queryStorage(
             at: DotnsGatewayPallet.Storage.accountNames(accountId),
             params: [BytesCodable(wrappedValue: accountId)]
@@ -67,6 +45,7 @@ private extension IdentityService {
                 }
                 return Just<DotnsGatewayPallet.AccountNameRecord?>(nil).setFailureType(to: Error.self)
             }
+            .map { $0?.username.flatMap(Username.init(rawData:)) }
             .eraseToAnyPublisher()
     }
 }

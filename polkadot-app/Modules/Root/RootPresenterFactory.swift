@@ -89,7 +89,7 @@ enum RootPresenterFactory: RootPresenterFactoryProtocol {
         #if TESTNET_FEATURE
             interactor.appFactoryResetCheckerFactory = AppFactoryResetCheckerFactory(
                 operationQueue: OperationManagerFacade.sharedDefaultQueue,
-                assetHubChain: AppConfig.Chains.assethubChain
+                identityChain: AppConfig.Chains.assethubChain
             )
         #endif
 
