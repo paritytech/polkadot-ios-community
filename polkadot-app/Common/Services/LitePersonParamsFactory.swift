@@ -27,8 +27,6 @@ struct UsernameRegistrationParams {
     let reservation: Reservation
 }
 
-/// What the runtimes expect from the account signatures: the context prepended to each message
-/// and the shape of the consumer registration message.
 struct LitePersonSigningRuntime {
     let contexts: AccountSigningContexts
     let consumerRegistrationFormat: ConsumerRegistrationFormat

@@ -5,9 +5,7 @@ public extension DotnsGatewayPallet {
     /// A single registered name held against an account.
     struct NameEntry: Decodable, Equatable {
         @BytesCodable public var label: Data
-        /// The ECDH chat key the dotNS contracts hold for this label, absent where the pallet
-        /// never saw one: a label backfilled by migration, or a full label linked to a lite
-        /// label other than the recorded one.
+        /// The ECDH chat key the dotNS contracts hold for this label
         public let chat: BytesCodable?
     }
 

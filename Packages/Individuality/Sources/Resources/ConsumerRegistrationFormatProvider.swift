@@ -3,7 +3,6 @@ import ChainStore
 import SubstrateSdk
 import StructuredConcurrency
 
-/// The shape of the consumer registration message that the People runtime verifies the account signature over.
 public enum ConsumerRegistrationFormat: Sendable {
     /// `(account, verifier, identifier_key, username_base, reserved_username)`
     case withUsername
