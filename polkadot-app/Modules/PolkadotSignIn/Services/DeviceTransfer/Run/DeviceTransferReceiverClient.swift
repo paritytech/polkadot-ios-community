@@ -157,6 +157,7 @@ private extension DeviceTransferReceiverSession {
         waitingStates += try await dependencies.updateApplier.apply(update)
         applied += update.entities.reduce(0) { $0 + $1.itemCount }
         reportProgress()
+        saveCheckpointIfAdvanced(update.timePoint)
     }
 
     /// All of a round's messages precede its closing update, so waiting transfer states are retried here.
@@ -176,7 +177,18 @@ private extension DeviceTransferReceiverSession {
             return
         }
 
-        dependencies.checkpointStore.save(update.timePoint, senderInstallationId: senderInstallationId)
+        saveCheckpointIfAdvanced(update.timePoint)
+    }
+
+    /// A stamp marks every earlier page as applied, so it only moves forward, and never past a claim still
+    /// waiting for its message.
+    func saveCheckpointIfAdvanced(_ timePoint: UInt64) {
+        guard waitingStates.isEmpty else { return }
+
+        let stored = dependencies.checkpointStore.checkpoint(for: senderInstallationId) ?? 0
+        guard timePoint > 0, timePoint >= stored else { return }
+
+        dependencies.checkpointStore.save(timePoint, senderInstallationId: senderInstallationId)
     }
 
     mutating func dropWaitingStates() {

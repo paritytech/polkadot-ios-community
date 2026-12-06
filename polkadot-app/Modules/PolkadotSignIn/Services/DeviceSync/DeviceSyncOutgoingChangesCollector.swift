@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import MessageExchangeKit
 import Operation_iOS
@@ -62,10 +63,10 @@ struct DeviceSyncOutgoingChangesCollector {
     }
 }
 
-/// Position in the sync order `(order, timestamp, messageId)`: the order the old phone stored messages in, with
-/// `timestamp` ordering legacy rows that all have order 0.
+/// Position in the transfer order `(modifiedAt, timestamp, messageId)`: modification time, so a page's last row is
+/// also the point to resume from; `timestamp` orders legacy rows whose `modifiedAt` is 0.
 struct DeviceTransferMessageCursor: Equatable {
-    let order: UInt64
+    let modifiedAt: UInt64
     let timestamp: UInt64
     let messageId: String
 }
@@ -73,6 +74,8 @@ struct DeviceTransferMessageCursor: Equatable {
 struct DeviceTransferMessagePage {
     var messages: [Chat.DeviceSyncWireMessage]
     var nextCursor: DeviceTransferMessageCursor?
+    /// `modifiedAt` of the page's last row; 0 inside the legacy prefix.
+    var lastModifiedAt: UInt64?
 }
 
 protocol DeviceTransferChangesCollecting {
@@ -130,23 +133,31 @@ extension DeviceSyncOutgoingChangesCollector: DeviceTransferChangesCollecting {
         after cursor: DeviceTransferMessageCursor?,
         limit: Int
     ) async throws -> DeviceTransferMessagePage {
-        let predicates = [
-            transferMessagesPredicate(since: checkpoint, modifiedUpTo: bound),
-            cursor.map { NSPredicate.messagesInSyncOrder(after: $0) }
-        ].compactMap { $0 }
+        let filter = transferMessagesPredicate(since: checkpoint, modifiedUpTo: bound)
 
-        let messages = try await messageRepositoryFactory
-            .createRepository(
-                forFilter: NSCompoundPredicate(andPredicateWithSubpredicates: predicates),
-                sortDescriptors: NSSortDescriptor.messagesInSyncOrder
+        // Read rows directly: the message model carries no `modifiedAt`, which is the page's resume point.
+        return try await messageRepositoryFactory.databaseService.performRead { context in
+            let request: NSFetchRequest<CDChatMessage> = CDChatMessage.fetchRequest()
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                filter,
+                cursor.map { NSPredicate.messagesInTransferOrder(after: $0) }
+            ].compactMap { $0 })
+            request.sortDescriptors = NSSortDescriptor.messagesInTransferOrder
+            request.fetchLimit = limit
+
+            let mapper = ChatMessageEntityMapper()
+            let entities = try context.fetch(request)
+            let messages = try entities.map { try mapper.transform(entity: $0) }
+            let lastModifiedAt = entities.last.map { UInt64(bitPattern: $0.modifiedAt) }
+
+            return DeviceTransferMessagePage(
+                messages: messages.compactMap { Chat.DeviceSyncWireMessage(from: $0) },
+                nextCursor: entities.count < limit ? nil : messages.last.map {
+                    DeviceTransferMessageCursor(modifiedAt: lastModifiedAt ?? 0, message: $0)
+                },
+                lastModifiedAt: lastModifiedAt
             )
-            .fetchOperation(by: RepositorySliceRequest(offset: 0, count: limit, reversed: false), options: .init())
-            .asyncExecute()
-
-        return DeviceTransferMessagePage(
-            messages: messages.compactMap { Chat.DeviceSyncWireMessage(from: $0) },
-            nextCursor: messages.count < limit ? nil : messages.last.map(DeviceTransferMessageCursor.init)
-        )
+        }
     }
 
     func countMessages(since checkpoint: UInt64?, modifiedUpTo bound: UInt64?) async throws -> Int {
@@ -229,25 +240,25 @@ private extension DeviceSyncOutgoingChangesCollector {
 }
 
 private extension DeviceTransferMessageCursor {
-    init(_ message: Chat.LocalMessage) {
-        self.init(order: message.order, timestamp: message.timestamp, messageId: message.messageId)
+    init(modifiedAt: UInt64, message: Chat.LocalMessage) {
+        self.init(modifiedAt: modifiedAt, timestamp: message.timestamp, messageId: message.messageId)
     }
 }
 
 private extension NSPredicate {
-    static func messagesInSyncOrder(after cursor: DeviceTransferMessageCursor) -> NSPredicate {
-        let order = #keyPath(CDChatMessage.order)
+    static func messagesInTransferOrder(after cursor: DeviceTransferMessageCursor) -> NSPredicate {
+        let modifiedAt = #keyPath(CDChatMessage.modifiedAt)
         let timestamp = #keyPath(CDChatMessage.timestamp)
-        let rawOrder = Int64(bitPattern: cursor.order)
+        let rawModifiedAt = Int64(bitPattern: cursor.modifiedAt)
         let rawTimestamp = Int64(bitPattern: cursor.timestamp)
 
         return NSCompoundPredicate(orPredicateWithSubpredicates: [
-            NSPredicate(format: "%K > %lld", order, rawOrder),
-            NSPredicate(format: "%K == %lld AND %K > %lld", order, rawOrder, timestamp, rawTimestamp),
+            NSPredicate(format: "%K > %lld", modifiedAt, rawModifiedAt),
+            NSPredicate(format: "%K == %lld AND %K > %lld", modifiedAt, rawModifiedAt, timestamp, rawTimestamp),
             NSPredicate(
                 format: "%K == %lld AND %K == %lld AND %K > %@",
-                order,
-                rawOrder,
+                modifiedAt,
+                rawModifiedAt,
                 timestamp,
                 rawTimestamp,
                 #keyPath(CDChatMessage.messageId),
@@ -261,6 +272,14 @@ private extension NSSortDescriptor {
     static var messagesInSyncOrder: [NSSortDescriptor] {
         [
             NSSortDescriptor(key: #keyPath(CDChatMessage.order), ascending: true),
+            NSSortDescriptor(key: #keyPath(CDChatMessage.timestamp), ascending: true),
+            NSSortDescriptor(key: #keyPath(CDChatMessage.messageId), ascending: true)
+        ]
+    }
+
+    static var messagesInTransferOrder: [NSSortDescriptor] {
+        [
+            NSSortDescriptor(key: #keyPath(CDChatMessage.modifiedAt), ascending: true),
             NSSortDescriptor(key: #keyPath(CDChatMessage.timestamp), ascending: true),
             NSSortDescriptor(key: #keyPath(CDChatMessage.messageId), ascending: true)
         ]

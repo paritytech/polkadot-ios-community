@@ -111,6 +111,26 @@ final class DeviceTransferRunTests {
         #expect(progress.snapshot.last == .files(DeviceTransferFileProgress(receivedBytes: size, totalBytes: size)))
     }
 
+    @Test("A drop inside a round resumes from the last applied page; the new phone still ends with every message")
+    func midRoundDropResumesFromLastPage() async throws {
+        var messageIds: [String] = []
+        for index in 1 ... 6 {
+            let message = try await sender.chatManager.sendMessage(.text("m\(index)"), status: .outgoing(.sent))
+            messageIds.append(message.messageId)
+        }
+        let stamps = try await pinModifiedAt(of: messageIds)
+
+        await #expect(throws: DeviceTransferRunError.disconnected) {
+            try await runTransfer(pageSize: 2, dropAfterMessageAcks: 2)
+        }
+        #expect(checkpointStore.checkpoint(for: senderInstallationId) == stamps[messageIds[3]])
+
+        let secondConnection = try await runTransfer(pageSize: 2)
+
+        #expect(await secondConnection.sentMessageIds() == Array(messageIds[3...]))
+        #expect(try await Set(storedOrders(in: receiver).keys).isSuperset(of: messageIds))
+    }
+
     @Test("A reconnect resumes from the receiver's checkpoint and carries only later changes")
     func reconnectResumesFromCheckpoint() async throws {
         _ = try await sender.chatManager.sendMessage(.text("before"), status: .outgoing(.sent))
@@ -215,30 +235,52 @@ final class DeviceTransferRunTests {
 private extension DeviceTransferRunTests {
     @discardableResult
     func runTransfer(
+        pageSize: Int = DeviceTransferSenderSequencer.defaultMessagePageSize,
+        dropAfterMessageAcks: Int? = nil,
         onProgress: @escaping @Sendable (DeviceTransferProgress) -> Void = { _ in },
         onSenderProgress: @escaping @Sendable (DeviceTransferProgress) -> Void = { _ in }
     ) async throws -> LoopbackTransferFlow {
-        let (senderSide, receiverSide) = await LoopbackTransferFlow.makePair()
+        let (senderSide, receiverSide) = await LoopbackTransferFlow.makePair(dropAfterMessageAcks: dropAfterMessageAcks)
         let requester = makeRequester(flow: receiverSide)
         let senderFiles = makeFileTransfer(flow: senderSide, requester: makeRequester(flow: senderSide))
         let receiverFiles = makeFileTransfer(flow: receiverSide, requester: requester)
         await senderFiles.start()
         await receiverFiles.start()
 
-        let senderClient = makeSenderClient(flow: senderSide)
+        let senderClient = makeSenderClient(flow: senderSide, pageSize: pageSize)
         let receiverClient = makeReceiverClient(flow: receiverSide, requester: requester)
 
-        async let sending: Void = senderClient.run { event in
-            if case let .progress(progress) = event { onSenderProgress(progress) }
+        do {
+            async let sending: Void = senderClient.run { event in
+                if case let .progress(progress) = event { onSenderProgress(progress) }
+            }
+            try await receiverClient.run { event in
+                if case let .progress(progress) = event { onProgress(progress) }
+            }
+            try await sending
+        } catch {
+            await senderFiles.close()
+            await receiverFiles.close()
+            throw error
         }
-        try await receiverClient.run { event in
-            if case let .progress(progress) = event { onProgress(progress) }
-        }
-        try await sending
 
         await senderFiles.close()
         await receiverFiles.close()
         return senderSide
+    }
+
+    /// Mappers stamp `modifiedAt` from the wall clock, so a tight loop ties; distinct stamps make the order certain.
+    func pinModifiedAt(of messageIds: [String]) async throws -> [String: UInt64] {
+        let base = await senderDate.read().addingTimeInterval(-600)
+        var stamps: [String: UInt64] = [:]
+
+        for (offset, messageId) in messageIds.enumerated() {
+            let date = base.addingTimeInterval(TimeInterval(offset))
+            try await sender.setModifiedAt(date, of: messageId)
+            stamps[messageId] = date.toChatTimestamp()
+        }
+
+        return stamps
     }
 
     func makeRequester(flow: LoopbackTransferFlow) -> DeviceSyncFileRequester {
@@ -262,7 +304,10 @@ private extension DeviceTransferRunTests {
         )
     }
 
-    func makeSenderClient(flow: LoopbackTransferFlow) -> DeviceTransferSenderClient {
+    func makeSenderClient(
+        flow: LoopbackTransferFlow,
+        pageSize: Int = DeviceTransferSenderSequencer.defaultMessagePageSize
+    ) -> DeviceTransferSenderClient {
         let facade = sender.facade
         let collector = DeviceSyncOutgoingChangesCollector(
             deviceRepositoryFactory: LocalDeviceRepositoryFactory(storageFacade: facade),
@@ -279,6 +324,7 @@ private extension DeviceTransferRunTests {
             sequencer: DeviceTransferSenderSequencer(
                 collector: collector,
                 dateProvider: senderDate,
+                messagePageSize: pageSize,
                 logger: MockLogger()
             ),
             dependencies: DeviceTransferSenderDependencies(
@@ -425,12 +471,18 @@ private actor LoopbackTransferFlow: DevicePeerConnectionFlowing {
     private var fileMessageContinuations: [AsyncStream<Chat.DeviceSyncFileMessage>.Continuation] = []
     private var peer: LoopbackTransferFlow?
     private var sentUpdates: [Chat.DeviceSyncUpdate] = []
+    /// Drops the link on both sides once this many message updates have been applied and acknowledged.
+    private var dropAfterMessageAcks: Int?
+    private var receivedMessageUpdateIds: Set<UInt32> = []
+    private var messageAcks = 0
+    private var isDropped = false
 
-    static func makePair() async -> (LoopbackTransferFlow, LoopbackTransferFlow) {
+    static func makePair(dropAfterMessageAcks: Int? = nil) async -> (LoopbackTransferFlow, LoopbackTransferFlow) {
         let senderSide = LoopbackTransferFlow()
         let receiverSide = LoopbackTransferFlow()
         await senderSide.connect(to: receiverSide)
         await receiverSide.connect(to: senderSide)
+        await receiverSide.setDropAfterMessageAcks(dropAfterMessageAcks)
         return (senderSide, receiverSide)
     }
 
@@ -463,6 +515,19 @@ private actor LoopbackTransferFlow: DevicePeerConnectionFlowing {
 
     func sendAck(_ ack: Chat.DeviceSyncUpdateAck) async throws {
         await peer?.receive(ack)
+
+        guard receivedMessageUpdateIds.contains(ack.id) else { return }
+        messageAcks += 1
+        if messageAcks == dropAfterMessageAcks {
+            await peer?.drop()
+            drop()
+        }
+    }
+
+    /// A dropped link delivers nothing more, so the peer can't apply an update that overtakes the disconnect.
+    func drop() {
+        isDropped = true
+        channelStates.continuation.yield(.disconnected)
     }
 
     func sendTransferControl(_ control: DeviceTransferControl) async throws {
@@ -480,15 +545,25 @@ private actor LoopbackTransferFlow: DevicePeerConnectionFlowing {
         self.peer = peer
     }
 
+    private func setDropAfterMessageAcks(_ count: Int?) {
+        dropAfterMessageAcks = count
+    }
+
     private func receive(_ update: Chat.DeviceSyncUpdate) {
+        guard !isDropped else { return }
+        if update.entities.contains(where: { if case .messages = $0 { true } else { false } }) {
+            receivedMessageUpdateIds.insert(update.id)
+        }
         incomingUpdates.continuation.yield(update)
     }
 
     private func receive(_ ack: Chat.DeviceSyncUpdateAck) {
+        guard !isDropped else { return }
         incomingAcks.continuation.yield(ack)
     }
 
     private func receive(_ control: DeviceTransferControl) {
+        guard !isDropped else { return }
         incomingControls.continuation.yield(control)
     }
 
