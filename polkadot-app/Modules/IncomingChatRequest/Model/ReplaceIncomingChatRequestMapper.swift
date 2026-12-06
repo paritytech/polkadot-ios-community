@@ -39,29 +39,16 @@ extension ReplaceIncomingChatRequestMapper: CoreDataMapperProtocol {
             throw MappingError.noContact
         }
 
-        guard !contact.isBlocked, let storedRequest = contact.chatRequest,
-              storedRequest.status == Chat.RequestStatus.incoming(.new).rawValue else {
-            throw MappingError.notReplaceable
-        }
+        let storedRequest = try pendingRequest(of: contact)
 
         guard model.remoteRequest.message.timestamp > UInt64(bitPattern: storedRequest.timestamp) else {
-            try recordAsSuperseded(entity: entity, remoteRequest: model.remoteRequest, using: context)
+            // Stored as cancelled so a later replay of the same statement is ignored instead of auto-accepted.
+            try populateRequest(entity, from: model.remoteRequest, status: .incoming(.cancelled), using: context)
             return
         }
 
         retire(storedRequest, using: context)
-
-        try ChatRequestMapper().populate(
-            entity: entity,
-            from: .init(
-                requestId: model.remoteRequest.requestId,
-                contactAccountId: model.remoteRequest.peerAccountId,
-                timestamp: model.remoteRequest.message.timestamp,
-                status: .incoming(.new),
-                message: nil
-            ),
-            using: context
-        )
+        try populateRequest(entity, from: model.remoteRequest, status: .incoming(.new), using: context)
 
         let versionedContent = model.remoteRequest.message.content
         let pushToken = versionedContent.ensureV1().pushToken
@@ -82,10 +69,22 @@ extension ReplaceIncomingChatRequestMapper: CoreDataMapperProtocol {
 }
 
 private extension ReplaceIncomingChatRequestMapper {
-    /// Stored as cancelled so a later replay of the same statement is ignored instead of auto-accepted.
-    func recordAsSuperseded(
-        entity: CoreDataEntity,
-        remoteRequest: ChatRequest.ValidatedRemoteModel,
+    func pendingRequest(of contact: CDChatContact) throws -> CDChatRequest {
+        guard
+            !contact.isBlocked,
+            let request = contact.chatRequest,
+            request.status == Chat.RequestStatus.incoming(.new).rawValue
+        else {
+            throw MappingError.notReplaceable
+        }
+
+        return request
+    }
+
+    func populateRequest(
+        _ entity: CoreDataEntity,
+        from remoteRequest: ChatRequest.ValidatedRemoteModel,
+        status: Chat.RequestStatus,
         using context: NSManagedObjectContext
     ) throws {
         try ChatRequestMapper().populate(
@@ -94,7 +93,7 @@ private extension ReplaceIncomingChatRequestMapper {
                 requestId: remoteRequest.requestId,
                 contactAccountId: remoteRequest.peerAccountId,
                 timestamp: remoteRequest.message.timestamp,
-                status: .incoming(.cancelled),
+                status: status,
                 message: nil
             ),
             using: context
