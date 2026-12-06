@@ -9,6 +9,7 @@ import Keystore_iOS
 import MessageExchangeKit
 import Operation_iOS
 import PushKit
+import SubstrateSdk
 import Testing
 
 @Suite(.timeLimit(.minutes(1)))
@@ -129,6 +130,29 @@ final class DeviceTransferRunTests {
 
         #expect(await secondConnection.sentMessageIds() == Array(messageIds[3...]))
         #expect(try await Set(storedOrders(in: receiver).keys).isSuperset(of: messageIds))
+    }
+
+    @Test(
+        "An accepted request's message arrives with its content, its status and the old phone's order",
+        arguments: [AcceptedRequestDirection.incoming, .outgoing]
+    )
+    func acceptedRequestMessageIsTransferred(direction: AcceptedRequestDirection) async throws {
+        let peer = try #require(sender.chatManager.peer.contact).accountId
+        let content = Chat.VersionedRequestContent.welcome("hello")
+        try await sender.facade.databaseService.performWrite { context in
+            switch direction {
+            case .incoming: try context.insertAcceptedIncomingRequest("request", content: content, peer: peer)
+            case .outgoing: try context.insertAcceptedOutgoingRequest("request", content: content, peer: peer)
+            }
+        }
+        _ = try await sender.chatManager.sendMessage(.text("later"), status: .outgoing(.sent))
+
+        try await runTransfer()
+
+        let request = try #require(await storedMessages(in: receiver).first { $0.messageId == "request" })
+        #expect(request.content == .versionedChatRequest(content))
+        #expect(request.status == direction.transferredStatus)
+        #expect(try await storedOrders(in: receiver)["request"] == storedOrders(in: sender)["request"])
     }
 
     @Test("A reconnect resumes from the receiver's checkpoint and carries only later changes")
@@ -341,6 +365,7 @@ private extension DeviceTransferRunTests {
         dataFailureDiagnostic: IssueDiagnostic = NoopIssueDiagnostic()
     ) -> DeviceTransferReceiverClient {
         let facade = receiver.facade
+        let orderAllocator = InMemoryChatMessageOrderAllocator()
         let coinageStateApplier = DeviceSyncCoinageStateApplier(
             databaseService: facade.databaseService,
             coinKeyDeriver: CoinKeypairFactory(entropyManager: FixedRootEntropyManager()),
@@ -353,13 +378,14 @@ private extension DeviceTransferRunTests {
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: facade),
             messageRepositoryFactory: SenderOrderChatMessageRepositoryFactory(
                 storageFacade: facade,
-                orderAllocator: InMemoryChatMessageOrderAllocator()
+                orderAllocator: orderAllocator
             ),
             removedChatRepositoryFactory: RemovedChatRepositoryFactory(storageFacade: facade),
             chatStateApplier: DeviceSyncChatStateApplier(
                 databaseService: facade.databaseService,
                 remoteContactResolver: MockRemoteContactResolver(result: .success(nil)),
                 tldProvider: StubDotNsTldProvider(tld: "dot"),
+                orderAllocator: orderAllocator,
                 logger: MockLogger()
             ),
             coinageStateApplier: coinageStateApplier,
@@ -603,5 +629,17 @@ private struct KeyImportFailingManager: DeviceEncryptionKeyManaging {
 
     func importPrivateKey(_: Data) throws {
         throw ImportError()
+    }
+}
+
+enum AcceptedRequestDirection {
+    case incoming
+    case outgoing
+
+    var transferredStatus: Chat.LocalMessage.Status {
+        switch self {
+        case .incoming: .incoming(.seen)
+        case .outgoing: .outgoing(.delivered)
+        }
     }
 }
