@@ -231,11 +231,7 @@ private extension DeviceSyncOutgoingChangesCollector {
 
     func transferMessagesPredicate(since checkpoint: UInt64?, modifiedUpTo bound: UInt64?) -> NSPredicate {
         let predicates = [
-            NSPredicate.syncableMessagesForAcceptedContacts(
-                since: checkpoint,
-                ownSignKeyIds: ownSignKeyIds,
-                inclusive: true
-            ),
+            NSPredicate.syncableMessagesForAcceptedContacts(since: checkpoint, ownSignKeyIds: ownSignKeyIds),
             bound.map { NSCompoundPredicate(notPredicateWithSubpredicate: NSPredicate.messagesModifiedAfter($0)) }
         ].compactMap { $0 }
 

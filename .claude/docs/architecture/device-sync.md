@@ -107,7 +107,8 @@ DeviceSyncPeerEngineContext
 Device transfer pages messages in modification order and stamps each update with its last row's modification time
 (`DeviceTransferSenderSequencer`). The receiver persists the stamp of every applied update, only moving forward, and
 sends it back as `DeviceTransferControl.resume(fromTimePoint:)`; the sender resumes with messages modified at or after
-it, so a page can arrive twice and application stays idempotent. Regular device sync is unchanged.
+it, so a page can arrive twice and application stays idempotent. Device sync collects "modified at or after" the
+checkpoint for the same reason: a row stamped in the checkpoint's millisecond is re-sent rather than lost.
 
 ## Data-Channel Flow Control
 
