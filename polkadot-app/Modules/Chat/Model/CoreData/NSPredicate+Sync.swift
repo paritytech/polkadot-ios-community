@@ -41,15 +41,14 @@ extension NSPredicate {
         messagesModified(.after, timestamp)
     }
 
-    /// Device transfer resumes from the last applied page, whose rows share the resume time point.
+    /// Rows stamped in the checkpoint's own millisecond are sent again rather than lost; applying is idempotent.
     static func messagesModifiedAtOrAfter(_ timestamp: UInt64) -> NSPredicate {
         messagesModified(.atOrAfter, timestamp)
     }
 
     static func syncableMessagesForAcceptedContacts(
         since timestamp: UInt64?,
-        ownSignKeyIds signKeyIds: Set<String>,
-        inclusive: Bool = false
+        ownSignKeyIds signKeyIds: Set<String>
     ) -> NSPredicate {
         let ownSignKeyPredicate = NSCompoundPredicate(orPredicateWithSubpredicates: [
             NSPredicate(
@@ -63,37 +62,57 @@ extension NSPredicate {
             )
         ])
         return NSCompoundPredicate(andPredicateWithSubpredicates: [
-            messagesForAcceptedContacts(since: timestamp, inclusive: inclusive),
+            messagesForAcceptedContacts(since: timestamp),
             ownSignKeyPredicate
         ])
     }
 }
 
 private extension NSPredicate {
-    enum ModificationBound: String {
-        case after = ">"
-        case atOrAfter = ">="
+    enum ModificationBound {
+        case after
+        case atOrAfter
+
+        var operatorType: NSComparisonPredicate.Operator {
+            switch self {
+            case .after: .greaterThan
+            case .atOrAfter: .greaterThanOrEqualTo
+            }
+        }
+
+        func predicate(_ keyPath: String, _ value: Int64) -> NSPredicate {
+            NSComparisonPredicate(
+                leftExpression: NSExpression(forKeyPath: keyPath),
+                rightExpression: NSExpression(forConstantValue: value),
+                modifier: .direct,
+                type: operatorType,
+                options: []
+            )
+        }
     }
 
+    /// Rows saved before `modifiedAt` existed have it nil or 0 and are compared by `timestamp` instead.
     static func messagesModified(_ bound: ModificationBound, _ timestamp: UInt64) -> NSPredicate {
         let rawTimestamp = Int64(bitPattern: timestamp)
-        let comparison = bound.rawValue
+        let modifiedAt = #keyPath(CDChatMessage.modifiedAt)
+        let legacyRow = NSCompoundPredicate(orPredicateWithSubpredicates: [
+            NSPredicate(format: "%K == nil", modifiedAt),
+            NSPredicate(format: "%K == 0", modifiedAt)
+        ])
 
-        return NSPredicate(
-            format: "(%K \(comparison) %lld) OR ((%K == nil OR %K == 0) AND %K \(comparison) %lld)",
-            #keyPath(CDChatMessage.modifiedAt),
-            rawTimestamp,
-            #keyPath(CDChatMessage.modifiedAt),
-            #keyPath(CDChatMessage.modifiedAt),
-            #keyPath(CDChatMessage.timestamp),
-            rawTimestamp
-        )
+        return NSCompoundPredicate(orPredicateWithSubpredicates: [
+            bound.predicate(modifiedAt, rawTimestamp),
+            NSCompoundPredicate(andPredicateWithSubpredicates: [
+                legacyRow,
+                bound.predicate(#keyPath(CDChatMessage.timestamp), rawTimestamp)
+            ])
+        ])
     }
 }
 
 private extension NSPredicate {
     // Include old messages for contacts that became accepted after the checkpoint.
-    static func messagesForAcceptedContacts(since timestamp: UInt64?, inclusive: Bool) -> NSPredicate {
+    static func messagesForAcceptedContacts(since timestamp: UInt64?) -> NSPredicate {
         let acceptedContact = NSPredicate(
             format: "%K == nil",
             #keyPath(CDChatMessage.chat.contact.chatRequest)
@@ -103,7 +122,7 @@ private extension NSPredicate {
             return acceptedContact
         }
 
-        let messageAddedAfter = inclusive ? messagesModifiedAtOrAfter(timestamp) : messagesModifiedAfter(timestamp)
+        let messageAddedAfter = messagesModifiedAtOrAfter(timestamp)
         let contactAcceptedAfter = NSPredicate(
             format: "%K > %@",
             #keyPath(CDChatMessage.chat.contact.acceptedAt),
