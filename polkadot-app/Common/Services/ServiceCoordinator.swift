@@ -465,7 +465,7 @@ private extension ServiceCoordinator {
         ChatRequestServiceFactory(
             remoteContactResolver: CompoundRemoteContactResolver(
                 resolvers: [
-                    remoteAccountOperation(chatChainId: AppConfig.Chains.usernameChain)
+                    remoteAccountOperation(chatChainId: AppConfig.Chains.assethubChain)
                 ],
                 logger: Logger.shared
             ),
