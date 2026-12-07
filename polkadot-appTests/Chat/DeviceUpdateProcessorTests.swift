@@ -109,6 +109,10 @@ private final class ObservedContactsStorage: ContactsLocalStorageServicing, @unc
         base.getContact(by: accountId)
     }
 
+    func getContacts(by accountIds: [AccountId]) -> BaseOperation<[Chat.Contact]> {
+        base.getContacts(by: accountIds)
+    }
+
     func getContact(byPushId pushId: String) -> CompoundOperationWrapper<Chat.Contact?> {
         base.getContact(byPushId: pushId)
     }

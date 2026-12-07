@@ -78,7 +78,8 @@ extension ChatContactMapper: CoreDataMapperProtocol {
             devices: devices,
             pendingDevicesFanOut: entity.pendingDevicesFanOut,
             addedAt: entity.addedAt,
-            acceptedAt: entity.acceptedAt
+            acceptedAt: entity.acceptedAt,
+            peerLeftAt: entity.peerLeftAt
         )
     }
 
@@ -104,6 +105,7 @@ extension ChatContactMapper: CoreDataMapperProtocol {
         entity.pendingDevicesFanOut = model.pendingDevicesFanOut
         entity.addedAt = model.addedAt
         entity.acceptedAt = model.acceptedAt
+        entity.peerLeftAt = model.peerLeftAt
 
         try populateDevices(entity: entity, from: model, using: context)
     }

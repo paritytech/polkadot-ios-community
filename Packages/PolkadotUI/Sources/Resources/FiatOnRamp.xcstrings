@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To continue funding, you will be redirected from the Polkadot App to %@"
+            "value": "To keep funding, you'll leave the Polkadot app and go to %@"
           }
         }
       }
@@ -18,7 +18,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue In Browser?"
+            "value": "Continue in Browser?"
           }
         }
       }

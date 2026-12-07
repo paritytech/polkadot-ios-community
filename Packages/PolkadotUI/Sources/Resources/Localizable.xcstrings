@@ -72,7 +72,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View details"
+            "value" : "View Details"
           }
         }
       }
@@ -127,7 +127,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Privacy & security"
+            "value" : "Privacy & Security"
           }
         }
       }
@@ -138,7 +138,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No active permissions"
+            "value" : "No Active Permissions"
           }
         }
       }
@@ -149,7 +149,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No apps yet"
+            "value" : "No Apps Yet"
           }
         }
       }
@@ -193,7 +193,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You won't receive any messages and requests until you unblock %1$(username)@"
+            "value" : "You won't get messages or requests from %1$(username)@ until you unblock them"
           }
         }
       }
@@ -215,7 +215,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No blocked users"
+            "value" : "No Blocked Users"
           }
         }
       }
@@ -413,7 +413,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit history"
+            "value" : "Edit History"
           }
         }
       }
@@ -424,7 +424,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit message"
+            "value" : "Edit Message"
           }
         }
       }
@@ -479,7 +479,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uploading Failed"
+            "value" : "Upload Failed"
           }
         }
       }
@@ -501,7 +501,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upload queued"
+            "value" : "Upload Queued"
           }
         }
       }
@@ -512,7 +512,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unread messages"
+            "value" : "Unread Messages"
           }
         }
       }
@@ -604,7 +604,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accept chat request from %1$(username)@"
+            "value" : "Accept Chat Request from %1$(username)@"
           }
         }
       }
@@ -616,7 +616,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$(username)@ cancelled this chat request."
+            "value" : "%1$(username)@ canceled this chat request."
           }
         }
       }
@@ -628,7 +628,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can only send one message in this invitation"
+            "value" : "You can only send one message in this request"
           }
         }
       }
@@ -640,7 +640,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invite %1$(username)@ to chat"
+            "value" : "Invite %1$(username)@ to Chat"
           }
         }
       }
@@ -652,7 +652,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Request message sent"
+            "value" : "Message request sent"
           }
         }
       }
@@ -664,7 +664,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancel request"
+            "value" : "Cancel Request"
           }
         }
       }
@@ -799,7 +799,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New requests"
+            "value" : "New Requests"
           }
         }
       }
@@ -821,7 +821,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Funds will be hold from your digital dollar account"
+            "value" : "Funds will be held from your digital dollar account"
           }
         }
       }
@@ -832,7 +832,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confirm deposit"
+            "value" : "Confirm Deposit"
           }
         }
       }
@@ -854,7 +854,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Creating account"
+            "value" : "Creating your account"
           }
         }
       }
@@ -1602,7 +1602,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Limit Reached"
+            "value" : "Device Limit Reached"
           }
         }
       }
@@ -1635,7 +1635,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove device?"
+            "value" : "Remove Device?"
           }
         }
       }
@@ -1646,7 +1646,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chats and messages will be available"
+            "value" : "Your chats and messages will be available on it"
           }
         }
       }
@@ -1657,7 +1657,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove this device at any time in Settings"
+            "value" : "You can remove it anytime in Settings"
           }
         }
       }
@@ -1668,7 +1668,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send and receive messages from this device"
+            "value" : "You can send and receive messages from it"
           }
         }
       }
@@ -1712,7 +1712,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Link a new device?"
+            "value" : "Link a New Device?"
           }
         }
       }
@@ -1767,7 +1767,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$(name)@ requires signature"
+            "value" : "%1$(name)@ is asking for your signature"
           }
         }
       }
@@ -1811,7 +1811,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Type username"
+            "value" : "Enter a username"
           }
         }
       }
@@ -1866,7 +1866,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share with"
+            "value" : "Share With"
           }
         }
       }
@@ -1889,7 +1889,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Return to my balance"
+            "value" : "Return to My Balance"
           }
         }
       }
@@ -1900,7 +1900,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Try again"
+            "value" : "Try Again"
           }
         }
       }

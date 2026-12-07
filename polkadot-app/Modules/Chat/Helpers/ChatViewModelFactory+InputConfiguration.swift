@@ -18,6 +18,8 @@ extension ChatViewModelFactory {
             ChatRequestCancelledBannerView.ViewModel(username: metadata.peerName)
         case .blockedUser:
             makeBlockedUserInputConfiguration(for: metadata.peerMetadata, actions: actions)
+        case .peerLeft:
+            ChatPeerLeftBannerView.ViewModel(username: metadata.peerName)
         case .empty:
             nil
         }

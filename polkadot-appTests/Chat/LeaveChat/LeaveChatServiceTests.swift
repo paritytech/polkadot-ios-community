@@ -1,6 +1,5 @@
 import CoreData
 import Foundation
-import MessageExchangeKit
 import SubstrateSdk
 import Testing
 @testable import polkadot_app
@@ -43,6 +42,22 @@ struct LeaveChatServiceTests {
 
         #expect(try await !consentStore().hasConsent(for: peerAccountId))
     }
+
+    @Test func leavingEndsCallWithThatPeer() async throws {
+        try await insertContact()
+        let callCoordinator = SpyCallCoordinator()
+
+        try await makeService(callCoordinator: callCoordinator).leaveChat(.init(
+            peer: .person(makeContact()),
+            message: nil,
+            unreadDisplayMessageCount: 0,
+            hasIncomingReaction: false,
+            createdAt: nil,
+            roomMetadata: nil
+        ))
+
+        #expect(callCoordinator.endedPeers == [peerAccountId])
+    }
 }
 
 private extension LeaveChatServiceTests {
@@ -50,14 +65,15 @@ private extension LeaveChatServiceTests {
         ChatSigningConsentStore(storageFacade: facade, dateProvider: MockDateProvider())
     }
 
-    func makeService() -> LeaveChatService {
+    func makeService(callCoordinator: CallCoordinating = SpyCallCoordinator()) -> LeaveChatService {
         LeaveChatService(
-            outboxService: StubLeaveOutbox(),
+            outboxService: StubChatOutboxService(),
             removalCleanupService: ChatRemovalCleanupService(
                 allowanceCleanupService: cleanupService,
                 signingConsentStore: consentStore(),
                 storageFacade: facade
             ),
+            callCoordinator: callCoordinator,
             storageFacade: facade
         )
     }
@@ -98,37 +114,4 @@ private extension LeaveChatServiceTests {
             try context.count(for: CDChatContact.fetchRequest())
         }
     }
-}
-
-private final class StubLeaveOutbox: ChatOutboxServicing {
-    var exchangeService: AnyMessageExchangeService<Chat.OpaqueMessage>?
-
-    func setupCallCoordinator(_: CallCoordinating) {}
-    func setContactsByAccountId(_: [AccountId: Chat.Contact]) {}
-    func syncPendingRemoteMessages(_: [Chat.RemoteMessage], for _: MessageExchange.Peer) {}
-    func schedulePendingMessages() {}
-
-    func handleSentMessages(
-        _: [Chat.RemoteMessage],
-        to _: Chat.Contact,
-        withError _: MessageExchange.OutgoingMessageError?
-    ) {}
-
-    func handleDeliveredMessages(
-        _: [Chat.RemoteMessage],
-        to _: Chat.Contact,
-        withError _: MessageExchange.OutgoingMessageError?
-    ) {}
-
-    func handleCompactedMessages(
-        compactedMessage _: Chat.RemoteMessage,
-        originalMessages _: [Chat.RemoteMessage],
-        for _: MessageExchange.Peer
-    ) {}
-
-    func sendPeerLeftMessage(to _: Chat.Contact, completion: @escaping () -> Void) {
-        completion()
-    }
-
-    func sendDirectly(_: Chat.RemoteMessage, to _: AccountId) {}
 }

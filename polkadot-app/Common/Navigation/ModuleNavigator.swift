@@ -6,7 +6,7 @@ protocol ModuleNavigating: AnyObject {
     func openChat(_ model: ChatOpenModel)
     func presentModally(_ viewController: UIViewController)
     func openProduct(page: ProductPage)
-    func openScanPanel()
+    func openContactSearch()
 }
 
 extension ModuleNavigating {
@@ -29,7 +29,7 @@ extension ModuleNavigator: ModuleNavigating {
             return
         }
 
-        PresentedPageDismissal.dismissingPresented(on: view, unless: Self.isPinnedPresentation) { [weak view] in
+        view.dismissPresented(unless: Self.isPinnedPresentation) { [weak view] in
             guard let view else {
                 return
             }
@@ -41,8 +41,8 @@ extension ModuleNavigator: ModuleNavigating {
         UIApplication.shared.mainTabBarController?.openProduct(page: page)
     }
 
-    func openScanPanel() {
-        UIApplication.shared.mainTabBarController?.openScanPanel()
+    func openContactSearch() {
+        UIApplication.shared.mainTabBarController?.openContactSearch()
     }
 }
 

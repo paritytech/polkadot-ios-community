@@ -19,7 +19,7 @@ extension NSManagedObjectContext {
             throw CoreDataMapperError.unexpected("Existing message entity")
         }
 
-        let message = CDChatMessage(context: self)
+        let message = try insertNew(CDChatMessage.self)
 
         try ChatMessageEntityMapper().populate(
             entity: message,
@@ -85,7 +85,7 @@ extension NSManagedObjectContext {
             throw CoreDataMapperError.unexpected("Existing message entity")
         }
 
-        let message = CDChatMessage(context: self)
+        let message = try insertNew(CDChatMessage.self)
 
         try ChatMessageEntityMapper().populate(
             entity: message,
@@ -115,7 +115,7 @@ extension NSManagedObjectContext {
         }
 
         try ChatMessageEntityMapper().populate(
-            entity: CDChatMessage(context: self),
+            entity: insertNew(CDChatMessage.self),
             from: localMessage,
             using: self
         )
@@ -127,7 +127,7 @@ extension NSManagedObjectContext {
         peerAccountId: AccountId,
         acceptorDevice: Chat.PeerDevice
     ) throws -> CDChatMessage {
-        let acceptMessageEntity = CDChatMessage(context: self)
+        let acceptMessageEntity = try insertNew(CDChatMessage.self)
 
         let acceptMessageModel = Chat.LocalMessage.newMessageToPerson(
             peerAccountId,
