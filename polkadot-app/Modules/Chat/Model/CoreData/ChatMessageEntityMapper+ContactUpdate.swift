@@ -67,9 +67,8 @@ private extension ChatMessageEntityMapper {
         chatEntity.lastDisplayMessage = messageEntity
     }
 
-    /// The newest of the chat's departure and acceptance rows decides whether the peer left and when the chat was
-    /// accepted; stored rows are read so every source (inbox, extension, sync, transfer) and every arrival order
-    /// reach the same verdict.
+    /// Stored rows decide, so every source (inbox, extension, sync, transfer) and every arrival order reach the same
+    /// verdict.
     func updateContactState(
         message: Chat.LocalMessage,
         messageState: MessageState,

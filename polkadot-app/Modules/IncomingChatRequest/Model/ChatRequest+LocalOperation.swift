@@ -45,8 +45,7 @@ extension ChatRequest {
     enum AcceptIncoming {
         case existing(requestId: String, acceptorDevice: Chat.PeerDevice)
         case new(ChatRequest.ValidatedRemoteModel, acceptorDevice: Chat.PeerDevice)
-        /// Accepted on a sibling: nothing is sent back, the acceptance row arrives with the batch and the requester's
-        /// device comes from `contactDevicesChanged`.
+        /// Accepted on a sibling: not echoed; the acceptance row and the device arrive by sync on their own.
         case synced(requestId: String)
 
         var requestId: String {
