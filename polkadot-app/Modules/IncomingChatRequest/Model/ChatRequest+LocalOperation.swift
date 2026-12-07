@@ -45,10 +45,14 @@ extension ChatRequest {
     enum AcceptIncoming {
         case existing(requestId: String, acceptorDevice: Chat.PeerDevice)
         case new(ChatRequest.ValidatedRemoteModel, acceptorDevice: Chat.PeerDevice)
+        /// Accepted on a sibling: nothing is sent back, the acceptance row arrives with the batch and the requester's
+        /// device comes from `contactDevicesChanged`.
+        case synced(requestId: String)
 
         var requestId: String {
             switch self {
-            case let .existing(requestId, _):
+            case let .existing(requestId, _),
+                 let .synced(requestId):
                 requestId
             case let .new(validatedRemoteModel, _):
                 validatedRemoteModel.requestId

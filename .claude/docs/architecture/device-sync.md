@@ -78,9 +78,10 @@ DeviceSyncPeerEngineContext
     `incomingRequestsAdded` and `outgoingRequestsAdded` carry the request's `content` and sender `order`, both
     directions, and the receiver builds the chat message from them once the peer's chat exists, inheriting the order
     in device transfer and placing locally in device sync.
-20. **A peer's departure is derived from synced messages** — the live mapper ignores synced rows and no entity carries
-    the state, so `DeviceSyncPeerLeftApplier` reads the chat's stored departure, acceptance, request and contact-added
-    rows after each applied batch; the newest decides `peerLeftAt`, in device sync and device transfer alike.
+20. **Contact state from messages is derived in the message mapper** — `ChatMessageEntityMapper` decides the peer's
+    departure and the chat's `acceptedAt` from the chat's stored departure and acceptance rows, for every source
+    (inbox, extension, sync, transfer). Sync appliers only route acceptance to the request mappers with their synced
+    options; nothing in `PolkadotSignIn/Services/DeviceSync` derives contact state itself.
 
 ## Connection Flow
 

@@ -102,10 +102,10 @@ private extension DeviceSyncChatAcceptedApplier {
     }
 
     func markLocalIncomingRequestAccepted(_ requestId: String) async throws {
-        let acceptIncoming = ChatRequest.SyncAcceptIncoming(requestId: requestId)
+        let acceptIncoming = ChatRequest.AcceptIncoming.synced(requestId: requestId)
 
         try await storageFacade.createRepository(
-            mapper: AnyCoreDataMapper(SyncAcceptIncomingChatRequestMapper())
+            mapper: AnyCoreDataMapper(AcceptIncomingChatRequestMapper())
         )
         .saveOperation({ [acceptIncoming] }, { [] })
         .asyncExecute()
@@ -140,69 +140,6 @@ private extension DeviceSyncChatAcceptedApplier {
             return model.requestId
         default:
             return nil
-        }
-    }
-}
-
-private extension ChatRequest {
-    struct SyncAcceptIncoming {
-        let requestId: String
-    }
-}
-
-extension ChatRequest.SyncAcceptIncoming: Identifiable {
-    var identifier: String {
-        requestId
-    }
-}
-
-private final class SyncAcceptIncomingChatRequestMapper {
-    var entityIdentifierFieldName: String {
-        #keyPath(CoreDataEntity.identifier)
-    }
-
-    typealias DataProviderModel = ChatRequest.SyncAcceptIncoming
-    typealias CoreDataEntity = CDChatRequest
-}
-
-extension SyncAcceptIncomingChatRequestMapper: CoreDataMapperProtocol {
-    enum MappingError: Error {
-        case noExistingRequest
-        case notIncomingRequest
-    }
-
-    func transform(entity _: CoreDataEntity) throws -> DataProviderModel {
-        throw CoreDataMapperError.unsupported
-    }
-
-    func populate(
-        entity: CoreDataEntity,
-        from _: DataProviderModel,
-        using _: NSManagedObjectContext
-    ) throws {
-        guard entity.identifier != nil else {
-            throw MappingError.noExistingRequest
-        }
-
-        guard let status = Chat.RequestStatus(rawValue: entity.status), status.isIncoming else {
-            throw MappingError.notIncomingRequest
-        }
-
-        entity.status = Chat.RequestStatus.incoming(.accepted).rawValue
-        entity.touchParent()
-        entity.contact?.acceptedAt = Date()
-        entity.contact?.pendingDevicesFanOut = true
-        entity.contact = nil
-    }
-}
-
-private extension Chat.RequestStatus {
-    var isIncoming: Bool {
-        switch self {
-        case .incoming:
-            true
-        case .outgoing:
-            false
         }
     }
 }
