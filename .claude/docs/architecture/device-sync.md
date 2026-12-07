@@ -114,6 +114,14 @@ sends it back as `DeviceTransferControl.resume(fromTimePoint:)`; the sender resu
 it, so a page can arrive twice and application stays idempotent. Device sync collects "modified at or after" the
 checkpoint for the same reason: a row stamped in the checkpoint's millisecond is re-sent rather than lost.
 
+## Device Transfer Connection Attempts
+
+The run's attempt limit counts only attempts made after the other phone has answered (any signaling envelope) and
+that never opened a channel. Before the first envelope a failing attempt is retried after the first restart delay
+without counting or recording a diagnostic; the idle deadline bounds a silent peer and ends the run with
+`idleTimeout`, which the receiver turns into a republished request. A channel that opened and dropped resets the count
+and is not itself a failed attempt.
+
 ## Data-Channel Flow Control
 
 `AsyncDataChannelWrapper` owns one FIFO send drainer. Every send attempt reads native `bufferedAmount` and conditionally
