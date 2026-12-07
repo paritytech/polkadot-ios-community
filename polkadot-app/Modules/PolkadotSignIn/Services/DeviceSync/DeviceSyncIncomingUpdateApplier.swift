@@ -10,6 +10,7 @@ final class DeviceSyncIncomingUpdateApplier {
     private let messageRepositoryFactory: ChatMessageRepositoryMaking
     private let removedChatRepositoryFactory: RemovedChatRepositoryMaking
     private let chatAcceptedApplier: DeviceSyncChatAcceptedApplier
+    private let peerLeftApplier: DeviceSyncPeerLeftApplier
     private let chatStateApplier: DeviceSyncChatStateApplying
     private let coinageStateApplier: DeviceSyncCoinageStateApplying
     private let flow: any DevicePeerConnectionFlowing
@@ -44,6 +45,7 @@ final class DeviceSyncIncomingUpdateApplier {
             contactsStorageService: contactsStorageService,
             peerLogger: peerLogger
         )
+        peerLeftApplier = DeviceSyncPeerLeftApplier(storageFacade: storageFacade, peerLogger: peerLogger)
         self.peerLogger = peerLogger
     }
 
@@ -236,5 +238,7 @@ private extension DeviceSyncIncomingUpdateApplier {
         try await operation.asyncExecute()
 
         peerLogger.debug("Applied \(messagesToSave.count) of \(localMessages.count) message(s) from sync")
+
+        try await peerLeftApplier.apply(wireMessages)
     }
 }

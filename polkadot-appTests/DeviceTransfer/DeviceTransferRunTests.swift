@@ -155,6 +155,19 @@ final class DeviceTransferRunTests {
         #expect(try await storedOrders(in: receiver)["request"] == storedOrders(in: sender)["request"])
     }
 
+    @Test("A chat whose peer left on the old phone is locked on the new one")
+    func peerLeftIsLockedOnTheNewPhone() async throws {
+        let peer = try #require(sender.chatManager.peer.contact).accountId
+        try await saveIncomingLeftChat(from: peer)
+
+        try await runTransfer()
+
+        let contact = try await ContactsLocalStorageService(storageFacade: receiver.facade, logger: MockLogger())
+            .getContact(by: peer)
+            .asyncExecute()
+        #expect(try #require(contact).isPeerLeft)
+    }
+
     @Test("A reconnect resumes from the receiver's checkpoint and carries only later changes")
     func reconnectResumesFromCheckpoint() async throws {
         _ = try await sender.chatManager.sendMessage(.text("before"), status: .outgoing(.sent))
@@ -416,6 +429,26 @@ private extension DeviceTransferRunTests {
                 dataFailureDiagnostic: dataFailureDiagnostic
             )
         )
+    }
+
+    /// Saved as the inbox saves it, so the live mapper locks the old phone.
+    func saveIncomingLeftChat(from peer: AccountId) async throws {
+        let message = Chat.LocalMessage(
+            messageId: "left",
+            chatId: .person(peer),
+            origin: .contact(peer),
+            creationSource: .localDevice,
+            status: .incoming(.seen),
+            timestamp: 2_000,
+            content: .leftChat,
+            reactions: [],
+            compactionId: nil,
+            relatedMessages: []
+        )
+        let mapper = ChatMessageEntityMapper(orderAllocator: InMemoryChatMessageOrderAllocator())
+        try await sender.facade.createRepository(mapper: AnyCoreDataMapper(mapper))
+            .saveOperation({ [message] }, { [] })
+            .asyncExecute()
     }
 
     func storedOrders(in world: TransferStateTestWorld) async throws -> [String: UInt64] {
