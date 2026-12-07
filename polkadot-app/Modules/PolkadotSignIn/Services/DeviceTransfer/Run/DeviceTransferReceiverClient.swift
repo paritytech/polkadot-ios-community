@@ -11,6 +11,8 @@ enum DeviceTransferProgress: Equatable {
 struct DeviceTransferReceiverSettings {
     var connectTimeout: Duration = .seconds(45)
     var responseTimeout: Duration = .seconds(60)
+    /// Failed applies at one checkpoint before the transfer is aborted on both phones.
+    var applyRetryLimit = 3
     var clock: any Clock<Duration> = ContinuousClock()
 }
 
@@ -18,6 +20,7 @@ struct DeviceTransferReceiverDependencies {
     let updateApplier: DeviceSyncIncomingUpdateApplier
     let coinageStateApplier: DeviceSyncCoinageStateApplying
     let checkpointStore: DeviceTransferCheckpointStoring
+    let applyFailures: DeviceTransferApplyFailures
     let deviceKeyManager: DeviceEncryptionKeyManaging
     let filePuller: DeviceTransferFilePulling
     let claimsDroppedDiagnostic: IssueDiagnostic
@@ -76,6 +79,7 @@ private extension DeviceTransferReceiverClient {
         var session = DeviceTransferReceiverSession(
             senderInstallationId: senderInstallationId,
             dependencies: dependencies,
+            applyRetryLimit: settings.applyRetryLimit,
             onProgress: { onEvent(.progress($0)) }
         )
 
@@ -91,6 +95,7 @@ private extension DeviceTransferReceiverClient {
 private struct DeviceTransferReceiverSession {
     let senderInstallationId: Data
     let dependencies: DeviceTransferReceiverDependencies
+    let applyRetryLimit: Int
     let onProgress: @Sendable (DeviceTransferProgress) -> Void
 
     private var total: Int?
@@ -102,10 +107,12 @@ private struct DeviceTransferReceiverSession {
     init(
         senderInstallationId: Data,
         dependencies: DeviceTransferReceiverDependencies,
+        applyRetryLimit: Int,
         onProgress: @escaping @Sendable (DeviceTransferProgress) -> Void
     ) {
         self.senderInstallationId = senderInstallationId
         self.dependencies = dependencies
+        self.applyRetryLimit = applyRetryLimit
         self.onProgress = onProgress
     }
 
@@ -154,7 +161,7 @@ private extension DeviceTransferReceiverSession {
             return
         }
 
-        waitingStates += try await dependencies.updateApplier.apply(update)
+        waitingStates += try await applyUpdate(update)
         applied += update.entities.reduce(0) { $0 + $1.itemCount }
         reportProgress()
         saveCheckpointIfAdvanced(update.timePoint)
@@ -169,7 +176,7 @@ private extension DeviceTransferReceiverSession {
             }
         }
 
-        try await dependencies.updateApplier.apply(update)
+        try await applyUpdate(update)
 
         guard waitingStates.isEmpty else {
             dependencies.logger
@@ -180,12 +187,31 @@ private extension DeviceTransferReceiverSession {
         saveCheckpointIfAdvanced(update.timePoint)
     }
 
+    /// A rethrown failure drops the connection, and the reconnect resends from the checkpoint, which is saved only
+    /// after a successful apply. Coinage failures and a checkpoint that cannot be passed abort both phones.
+    @discardableResult
+    func applyUpdate(_ update: Chat.DeviceSyncUpdate) async throws -> [Chat.DeviceSyncCoinageMessageStatusUpdate] {
+        do {
+            return try await dependencies.updateApplier.apply(update)
+        } catch let error as DeviceSyncApplyError {
+            let failures = dependencies.applyFailures.recordFailure(atCheckpoint: storedCheckpoint)
+            if error.entity.isCoinage || failures >= applyRetryLimit {
+                throw DeviceTransferLocalFailure(underlying: error)
+            }
+            throw error
+        }
+    }
+
+    var storedCheckpoint: UInt64 {
+        dependencies.checkpointStore.checkpoint(for: senderInstallationId) ?? 0
+    }
+
     /// A stamp marks every earlier page as applied, so it only moves forward, and never past a claim still
     /// waiting for its message.
     func saveCheckpointIfAdvanced(_ timePoint: UInt64) {
         guard waitingStates.isEmpty else { return }
 
-        let stored = dependencies.checkpointStore.checkpoint(for: senderInstallationId) ?? 0
+        let stored = storedCheckpoint
         guard timePoint > 0, timePoint >= stored else { return }
 
         dependencies.checkpointStore.save(timePoint, senderInstallationId: senderInstallationId)
@@ -207,5 +233,17 @@ private extension DeviceTransferReceiverSession {
     func reportProgress() {
         guard let total else { return }
         onProgress(.syncing(applied: applied, total: total))
+    }
+}
+
+private extension Chat.DeviceSyncEntity {
+    var isCoinage: Bool {
+        switch self {
+        case .coinsHandedOff,
+             .coinageMessagesStatusUpdated:
+            true
+        default:
+            false
+        }
     }
 }

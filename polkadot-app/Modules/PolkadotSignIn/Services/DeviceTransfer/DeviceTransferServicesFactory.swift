@@ -176,6 +176,7 @@ private extension DeviceTransferServicesFactory {
             ),
             contactsStorageService: ContactsLocalStorageService(),
             checkpointStore: DeviceTransferCheckpointStore(),
+            applyFailures: DeviceTransferApplyFailures(),
             deviceKeyManager: DeviceEncryptionKeyManager.shared,
             updateIdProvider: DeviceSyncUpdateIdProvider(),
             dateProvider: NowDateProvider(),

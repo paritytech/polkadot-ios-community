@@ -416,6 +416,7 @@ private extension DeviceTransferRunTests {
                 updateApplier: updateApplier,
                 coinageStateApplier: coinageStateApplier,
                 checkpointStore: checkpointStore,
+                applyFailures: DeviceTransferApplyFailures(),
                 deviceKeyManager: deviceKeyManager ?? receiverKeyManager,
                 filePuller: DeviceTransferFilePuller(
                     scanner: DeviceTransferMissingFileScanner(
