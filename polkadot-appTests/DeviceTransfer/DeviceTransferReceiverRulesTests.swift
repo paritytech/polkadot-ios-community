@@ -94,6 +94,7 @@ private extension DeviceTransferReceiverRulesTests {
     func makeUpdateApplier(contacts: ContactsLocalStorageServicing) -> DeviceSyncIncomingUpdateApplier {
         DeviceSyncIncomingUpdateApplier(
             remoteContactResolver: MockRemoteContactResolver(result: .success(nil)),
+            unresolvedContacts: DeviceSyncUnresolvedContacts(),
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: world.facade),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: world.facade),
             messageRepositoryFactory: SenderOrderChatMessageRepositoryFactory(

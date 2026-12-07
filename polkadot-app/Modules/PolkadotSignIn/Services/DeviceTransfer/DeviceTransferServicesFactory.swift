@@ -160,6 +160,7 @@ private extension DeviceTransferServicesFactory {
                 ownSignKeyIds: [ownSignKeyId]
             ),
             remoteContactResolver: remoteContactResolver,
+            unresolvedContacts: DeviceSyncUnresolvedContacts(),
             chatStateApplier: DeviceSyncChatStateApplier(
                 databaseService: facade.databaseService,
                 remoteContactResolver: remoteContactResolver,

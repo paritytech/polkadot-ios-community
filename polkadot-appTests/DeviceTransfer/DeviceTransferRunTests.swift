@@ -387,6 +387,7 @@ private extension DeviceTransferRunTests {
         )
         let updateApplier = DeviceSyncIncomingUpdateApplier(
             remoteContactResolver: MockRemoteContactResolver(result: .success(nil)),
+            unresolvedContacts: DeviceSyncUnresolvedContacts(),
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: facade),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: facade),
             messageRepositoryFactory: SenderOrderChatMessageRepositoryFactory(
