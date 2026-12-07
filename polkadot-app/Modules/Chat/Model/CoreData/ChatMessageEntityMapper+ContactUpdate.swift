@@ -68,7 +68,7 @@ private extension ChatMessageEntityMapper {
     }
 
     /// Stored rows decide, so every source (inbox, extension, sync, transfer) and every arrival order reach the same
-    /// verdict.
+    /// values; both fields hold message times, so `isPeerLeft` compares the last departure with the last acceptance.
     func updateContactState(
         message: Chat.LocalMessage,
         messageState: MessageState,
@@ -85,34 +85,20 @@ private extension ChatMessageEntityMapper {
             NSPredicate(format: "%K IN %@", #keyPath(CDChatMessage.contentType), Self.contactStateContentTypes)
         ])
 
-        let candidates = try context.fetch(request).filter(\.isContactStateCandidate)
-
-        guard let newest = candidates.max(by: { UInt64(bitPattern: $0.timestamp) < UInt64(bitPattern: $1.timestamp) })
-        else {
-            return
+        let latest = try context.fetch(request).reduce(into: ContactStateTimes()) { times, row in
+            times.record(row)
         }
 
-        switch UInt8(exactly: newest.contentType).flatMap(Chat.LocalMessage.Content.ContentType.init(rawValue:)) {
-        case .leftChat:
-            guard !contact.isPeerLeft else { return }
-
-            let now = Date()
-            contact.peerLeftAt = now
+        if let leftAt = latest.departure.map(Date.fromChatTimestamp), contact.peerLeftAt != leftAt {
+            contact.peerLeftAt = leftAt
             // Synced rows are never sent back; a local departure is.
             if message.creationSource == .localDevice {
-                contact.modifiedAt = now
+                contact.modifiedAt = Date()
             }
-        case .chatAccepted,
-             .multiChatAccepted:
-            let acceptedAt = Date.fromChatTimestamp(UInt64(bitPattern: newest.timestamp))
-            if contact.acceptedAt != acceptedAt {
-                contact.acceptedAt = acceptedAt
-            }
-            if contact.peerLeftAt != nil {
-                contact.peerLeftAt = nil
-            }
-        default:
-            return
+        }
+
+        if let acceptedAt = latest.acceptance.map(Date.fromChatTimestamp), contact.acceptedAt != acceptedAt {
+            contact.acceptedAt = acceptedAt
         }
     }
 
@@ -146,19 +132,24 @@ private extension Chat.LocalMessage {
     }
 }
 
-private extension CDChatMessage {
-    /// Our own leftChat says nothing about the peer.
-    var isContactStateCandidate: Bool {
-        guard contentType == Int16(Chat.LocalMessage.Content.ContentType.leftChat.rawValue) else { return true }
+/// The newest departure and the newest acceptance among a chat's rows.
+private struct ContactStateTimes {
+    var departure: UInt64?
+    var acceptance: UInt64?
 
-        return Chat.LocalMessage.Status(rawValue: status)?.isIncoming == true
-    }
-}
+    mutating func record(_ row: CDChatMessage) {
+        let timestamp = UInt64(bitPattern: row.timestamp)
 
-private extension CDChatContact {
-    var isPeerLeft: Bool {
-        guard let peerLeftAt else { return false }
-
-        return peerLeftAt > (acceptedAt ?? addedAt ?? .distantPast)
+        switch UInt8(exactly: row.contentType).flatMap(Chat.LocalMessage.Content.ContentType.init(rawValue:)) {
+        case .leftChat:
+            // Our own leftChat says nothing about the peer.
+            guard Chat.LocalMessage.Status(rawValue: row.status)?.isIncoming == true else { return }
+            departure = max(departure ?? 0, timestamp)
+        case .chatAccepted,
+             .multiChatAccepted:
+            acceptance = max(acceptance ?? 0, timestamp)
+        default:
+            return
+        }
     }
 }

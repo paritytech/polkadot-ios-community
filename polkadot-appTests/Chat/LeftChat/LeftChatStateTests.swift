@@ -104,7 +104,6 @@ struct LeftChatStateTests {
 
         let contact = try await fetchStoredContact()
         #expect(!contact.isPeerLeft)
-        #expect(contact.peerLeftAt == nil)
     }
 
     @Test("The peer's leftChat locks the chat; only a local one marks the contact modified", arguments: Self.sources)
@@ -115,6 +114,7 @@ struct LeftChatStateTests {
 
         let contact = try await fetchStoredContact()
         #expect(contact.isPeerLeft)
+        #expect(contact.peerLeftAt == Date.fromChatTimestamp(2_000))
         #expect(try await (storedModifiedAt() != nil) == (source == .localDevice))
     }
 
@@ -123,7 +123,7 @@ struct LeftChatStateTests {
         arguments: Self.sources,
         [true, false]
     )
-    func rejoinClearsWhateverTheOrder(source: Chat.LocalMessage.CreationSource, leftChatFirst: Bool) async throws {
+    func rejoinUnlocksWhateverTheOrder(source: Chat.LocalMessage.CreationSource, leftChatFirst: Bool) async throws {
         try await seedChat()
         let departure = leftChat(timestamp: 1_000, source: source)
         let rejoin = acceptance(timestamp: 2_000, source: source)
@@ -134,7 +134,8 @@ struct LeftChatStateTests {
 
         let contact = try await fetchStoredContact()
         #expect(!contact.isPeerLeft)
-        #expect(contact.peerLeftAt == nil)
+        #expect(contact.peerLeftAt == Date.fromChatTimestamp(1_000))
+        #expect(contact.acceptedAt == Date.fromChatTimestamp(2_000))
     }
 
     @Test("Our own leftChat says nothing about the peer", arguments: Self.sources)
