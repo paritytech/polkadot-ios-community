@@ -93,7 +93,8 @@ private extension ChatMessageEntityMapper {
             return
         }
 
-        if newest.contentType == Self.leftChatContentType {
+        switch UInt8(exactly: newest.contentType).flatMap(Chat.LocalMessage.Content.ContentType.init(rawValue:)) {
+        case .leftChat:
             guard !contact.isPeerLeft else { return }
 
             let now = Date()
@@ -102,7 +103,8 @@ private extension ChatMessageEntityMapper {
             if message.creationSource == .localDevice {
                 contact.modifiedAt = now
             }
-        } else {
+        case .chatAccepted,
+             .multiChatAccepted:
             let acceptedAt = Date.fromChatTimestamp(UInt64(bitPattern: newest.timestamp))
             if contact.acceptedAt != acceptedAt {
                 contact.acceptedAt = acceptedAt
@@ -110,6 +112,8 @@ private extension ChatMessageEntityMapper {
             if contact.peerLeftAt != nil {
                 contact.peerLeftAt = nil
             }
+        default:
+            return
         }
     }
 
@@ -130,8 +134,6 @@ private extension ChatMessageEntityMapper {
         .chatAccepted,
         .multiChatAccepted
     ].map { Int16($0.rawValue) }
-
-    static let leftChatContentType = Int16(Chat.LocalMessage.Content.ContentType.leftChat.rawValue)
 }
 
 private extension Chat.LocalMessage {
