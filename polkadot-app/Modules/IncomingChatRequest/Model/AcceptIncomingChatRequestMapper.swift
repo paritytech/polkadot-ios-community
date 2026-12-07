@@ -18,6 +18,7 @@ extension AcceptIncomingChatRequestMapper: CoreDataMapperProtocol {
     enum MappingError: Error {
         case noExistingRequest
         case requestExists
+        case notIncomingRequest
     }
 
     func transform(entity _: CoreDataEntity) throws -> DataProviderModel {
@@ -34,11 +35,28 @@ extension AcceptIncomingChatRequestMapper: CoreDataMapperProtocol {
             try populateExisting(entity: entity, requestId: requestId, acceptorDevice: acceptorDevice, using: context)
         case let .new(remoteModel, acceptorDevice):
             try populateNotExisting(entity: entity, remote: remoteModel, acceptorDevice: acceptorDevice, using: context)
+        case .synced:
+            try populateSynced(entity: entity)
         }
     }
 }
 
 private extension AcceptIncomingChatRequestMapper {
+    func populateSynced(entity: CoreDataEntity) throws {
+        guard entity.identifier != nil else {
+            throw MappingError.noExistingRequest
+        }
+
+        guard let status = Chat.RequestStatus(rawValue: entity.status), case .incoming = status else {
+            throw MappingError.notIncomingRequest
+        }
+
+        entity.status = Chat.RequestStatus.incoming(.accepted).rawValue
+        entity.touchParent()
+        entity.contact?.pendingDevicesFanOut = true
+        entity.contact = nil
+    }
+
     func populateNotExisting(
         entity: CoreDataEntity,
         remote: ChatRequest.ValidatedRemoteModel,

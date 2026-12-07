@@ -39,7 +39,7 @@ struct DeviceSyncChatStateTests {
     }
 
     @Test(
-        "An accepted request's message reaches the chat with its exact content and the sender's order, linked to its row"
+        "An accepted request's message reaches the chat with its content and the sender's order, linked to its row"
     )
     func acceptedRequestMessageReachesTheChat() async throws {
         let content = Chat.VersionedRequestContent.v2Welcome("hello", peer: peer)
@@ -107,6 +107,33 @@ struct DeviceSyncChatStateTests {
 
         #expect(try await makeRequestStoreService().fetchByRequestId("accepted") != nil)
         #expect(try await storedMessage("accepted", in: receiver) == nil)
+    }
+
+    @Test("A sibling's accept of our incoming request marks it accepted here without echo, device or extra row")
+    func syncedOwnDeviceAcceptMarksIncomingRequestAccepted() async throws {
+        let remote = ChatRequest.ValidatedRemoteModel(
+            message: Chat.RequestMessage(messageId: "incoming", timestamp: 1_000, content: .welcome("hi")),
+            peerAccountId: peer,
+            peerStatementAccountId: Data(repeating: 8, count: 32)
+        )
+        try await makeRequestStoreService().newIncomingRequestFromRemote(
+            remote,
+            contact: remoteContact,
+            ownKeyId: ownKeyId()
+        )
+
+        try await applySyncedMessages([acceptanceOfOurs(requestId: "incoming", timestamp: 2_000)])
+
+        let request = try #require(await makeRequestStoreService().fetchByRequestId("incoming"))
+        #expect(request.status == .incoming(.accepted))
+        let contact = try #require(await ContactsLocalStorageService(storageFacade: receiver, logger: MockLogger())
+            .getContact(by: peer).asyncExecute())
+        #expect(contact.chatRequest == nil)
+        #expect(contact.acceptedAt == Date.fromChatTimestamp(2_000))
+        #expect(contact.pendingDevicesFanOut)
+        #expect(contact.devices.isEmpty)
+        #expect(try await contactModifiedAt() == nil)
+        #expect(try await acceptanceRowCount() == 1)
     }
 
     @Test("A blocked contact stays blocked on the new phone")
@@ -319,6 +346,60 @@ private extension DeviceSyncChatStateTests {
             case let .contactDevicesChanged(changes): try await applier.applyContactDeviceChanges(changes)
             default: Issue.record("Unexpected entity \(entity.logLabel)")
             }
+        }
+    }
+
+    func applySyncedMessages(_ messages: [Chat.DeviceSyncWireMessage]) async throws {
+        let applier = DeviceSyncIncomingUpdateApplier(
+            remoteContactResolver: MockRemoteContactResolver(result: .success(remoteContact)),
+            contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: receiver),
+            chatRepositoryFactory: ChatRepositoryFactory(storageFacade: receiver),
+            messageRepositoryFactory: ChatMessageRepositoryFactory(storageFacade: receiver),
+            removedChatRepositoryFactory: RemovedChatRepositoryFactory(storageFacade: receiver),
+            chatStateApplier: makeApplier(),
+            coinageStateApplier: EmptyCoinageStateApplier(),
+            flow: MockDevicePeerConnectionFlow(startResult: .success(())),
+            contactsStorageService: ContactsLocalStorageService(storageFacade: receiver, logger: MockLogger()),
+            storageFacade: receiver,
+            peerLogger: MockLogger()
+        )
+        try await applier.apply(Chat.DeviceSyncUpdate(id: 1, entities: [.messages(messages)], timePoint: 0))
+    }
+
+    /// Our own acceptance as a sibling stored it: an outgoing `multiChatAccepted` for the request we received.
+    func acceptanceOfOurs(requestId: String, timestamp: Chat.Timestamp) -> Chat.DeviceSyncWireMessage {
+        let device = Chat.PeerDevice(
+            statementAccountId: Data(repeating: 0x0C, count: 32),
+            encryptionPublicKey: Data(repeating: 0x0D, count: 32)
+        )
+        return Chat.DeviceSyncWireMessage(
+            remote: Chat.RemoteMessage(
+                messageId: "accepted-\(requestId)",
+                timestamp: timestamp,
+                versioned: .v1(.init(content: .multiChatAccepted(.init(requestId: requestId, device: device))))
+            ),
+            peerId: peer,
+            status: .outgoing(.sent),
+            order: 1
+        )
+    }
+
+    func contactModifiedAt() async throws -> Date? {
+        try await receiver.databaseService.performRead { [peer] context in
+            let contact: CDChatContact? = try context.first(for: .contact(for: peer))
+            return contact?.modifiedAt
+        }
+    }
+
+    func acceptanceRowCount() async throws -> Int {
+        try await receiver.databaseService.performRead { context in
+            let request: NSFetchRequest<CDChatMessage> = CDChatMessage.fetchRequest()
+            request.predicate = NSPredicate(
+                format: "%K == %d",
+                #keyPath(CDChatMessage.contentType),
+                Chat.LocalMessage.Content.ContentType.multiChatAccepted.rawValue
+            )
+            return try context.count(for: request)
         }
     }
 
