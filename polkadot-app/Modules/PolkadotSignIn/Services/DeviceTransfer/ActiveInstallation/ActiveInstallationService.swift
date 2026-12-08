@@ -27,6 +27,7 @@ protocol ActiveInstallationPublishing: Sendable {
 struct ActiveInstallationPublishRetry {
     var attempts = 10
     var delay: Duration = .seconds(1)
+    var clock: any Clock<Duration> = ContinuousClock()
 }
 
 extension ActiveInstallationPublishing {
@@ -35,6 +36,7 @@ extension ActiveInstallationPublishing {
         try await withRetry(
             maxAttempts: retry.attempts,
             initialDelay: retry.delay,
+            clock: retry.clock,
             shouldRetry: { !($0 is ActiveInstallationServiceError) },
             operation: { try await publishSelf() }
         )
@@ -85,6 +87,8 @@ struct ActiveInstallationPublishSettings {
 /// active one. It publishes its own record only when the topic holds none, never on a timer, so an old phone
 /// coming online late can't take the active status back. An empty topic already makes this installation active:
 /// the record only defends that claim against a phone arriving later, so publishing it waits for nobody.
+/// Records are ordered by the statement expiry the store enforces, and a publish always goes past the current one,
+/// so the publish triggers, not the clocks, are what keep an old phone from taking the status back.
 actor ActiveInstallationService {
     private static let firstInstallFailuresBeforeDiagnostic = 10
 
@@ -95,6 +99,18 @@ actor ActiveInstallationService {
         let ownInstallationId: Data
     }
 
+    /// The newest statement on the topic; `installation` is nil when it can't be read.
+    fileprivate struct ActiveInstallationHead {
+        let expiry: UInt64
+        let installation: ActiveInstallation?
+
+        func outranks(_ other: ActiveInstallationHead) -> Bool {
+            guard expiry == other.expiry else { return expiry > other.expiry }
+            guard let installation, let otherInstallation = other.installation else { return installation != nil }
+            return otherInstallation.installationId.lexicographicallyPrecedes(installation.installationId)
+        }
+    }
+
     private let keyScheduleFactory: DeviceTransferKeyScheduleMaking
     private let installationProvider: CurrentInstallationProviding
     private let publishSettings: ActiveInstallationPublishSettings
@@ -103,9 +119,8 @@ actor ActiveInstallationService {
 
     private let statusSubject = AsyncCurrentValueSubject<InstallationStatus>(.unknown)
     private var context: Context?
-    /// Only the newest readable record is kept, so statements flooding the topic can't grow memory.
-    private var latestRecord: ActiveInstallation?
-    private var hasUnreadableRecord = false
+    /// Only the newest statement is kept, so statements flooding the topic can't grow memory.
+    private var head: ActiveInstallationHead?
     private var followTask: Task<Void, Never>?
     private var firstInstallTask: Task<Void, Never>?
 
@@ -147,8 +162,7 @@ extension ActiveInstallationService: ActiveInstallationServicing {
         }
 
         context = nil
-        latestRecord = nil
-        hasUnreadableRecord = false
+        head = nil
     }
 
     func publishSelf() async throws {
@@ -164,16 +178,18 @@ extension ActiveInstallationService: ActiveInstallationServicing {
             activatedAt: UInt64(now.timeIntervalSince1970.milliseconds)
         )
 
+        // The store keeps the greater expiry, so a clock behind the current record must still get past it.
+        let expiry = max(publishSettings.priorityFactory.makeTimestampPriority(), (head?.expiry ?? 0) + 1)
         let statement = try UnsignedStatement()
             .addTopic1(context.topic)
             .addChannel(context.topic)
-            .addExpiry(publishSettings.priorityFactory.makeTimestampPriority())
+            .addExpiry(expiry)
             .addScaleEncodedPayload(context.cipher.seal(installation).scaleEncoded())
 
         let configuration = context.configuration
         try await configuration.connection.submitStatement(with: statement.signed(by: configuration.signer))
 
-        remember(installation)
+        remember(ActiveInstallationHead(expiry: expiry, installation: installation))
         evaluate()
     }
 }
@@ -246,7 +262,7 @@ private extension ActiveInstallationService {
     }
 
     var isTopicEmpty: Bool {
-        latestRecord == nil && !hasUnreadableRecord
+        head == nil
     }
 
     /// The subscription starts with the stored history and always ends it with a complete page, even an empty one,
@@ -277,17 +293,16 @@ private extension ActiveInstallationService {
         guard let context else { return }
 
         for encoded in encodedStatements {
-            if let installation = parse(encoded, cipher: context.cipher) {
-                remember(installation)
-            } else {
-                hasUnreadableRecord = true
-            }
+            guard let statement = try? Statement.fromScaleEncoded(encoded) else { continue }
+            remember(ActiveInstallationHead(
+                expiry: statement.getExpiry() ?? 0,
+                installation: parse(statement, cipher: context.cipher)
+            ))
         }
     }
 
-    func parse(_ encoded: Data, cipher: ActiveInstallationRecordCipher) -> ActiveInstallation? {
+    func parse(_ statement: Statement, cipher: ActiveInstallationRecordCipher) -> ActiveInstallation? {
         guard
-            let statement = try? Statement.fromScaleEncoded(encoded),
             let payload = statement.getScaleEncodedPayload(),
             let sealed = try? Data.fromScaleEncoded(payload)
         else {
@@ -297,16 +312,23 @@ private extension ActiveInstallationService {
         return cipher.open(sealed)
     }
 
-    func remember(_ installation: ActiveInstallation) {
-        latestRecord = max(latestRecord ?? installation, installation)
+    func remember(_ candidate: ActiveInstallationHead) {
+        guard let head else {
+            head = candidate
+            return
+        }
+
+        if candidate.outranks(head) {
+            self.head = candidate
+        }
     }
 
     func evaluate() {
-        guard let context else { return }
+        guard let context, let head else { return }
 
-        if let latestRecord {
-            update(latestRecord.installationId == context.ownInstallationId ? .active : .inactive(latestRecord))
-        } else if hasUnreadableRecord {
+        if let record = head.installation {
+            update(record.installationId == context.ownInstallationId ? .active : .inactive(record))
+        } else {
             update(.unreadable)
         }
     }
