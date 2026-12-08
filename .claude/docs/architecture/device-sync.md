@@ -71,9 +71,15 @@ DeviceSyncPeerEngineContext
     later scans from repeatedly traversing the same interval.
 17. **Flow events require no replay buffer** — the exchange creates the update, acknowledgement, and state iterators
     before the engine starts the flow. Iterator creation synchronously registers all three passthrough subscriptions.
-18. **Incoming entity application is best effort** — an entity that cannot be applied is logged and skipped without
-    blocking the remaining entities. The update is still acknowledged after all entities are processed, so skipped
-    entities are not retried by the peer; only failure to send the acknowledgement fails the exchange.
+18. **A failed entity fails the update** — `DeviceSyncIncomingUpdateApplier` throws `DeviceSyncApplyError` on the
+    first entity it cannot apply and sends no acknowledgement, so the sender resends from the checkpoint (sync: the
+    session fails with `applyFailed` and is replaced after backoff; transfer: the receiver rethrows and the context
+    reconnects; `DeviceTransferRetryUpdateStrategy` gives up after three failures at the same checkpoint, which aborts
+    both phones). A contact the chain
+    returns nothing for is decided by `DeviceSyncNoContactStrategyProtocol`: the default retries once (the first nil
+    fails the update, a second nil for the same id skips that contact), and messages whose chat is therefore absent are
+    skipped per chat; both skips are counted by the entity-skipped diagnostic. The strategy lives above the connection
+    (per sync service, per transfer run).
 19. **Request messages travel inside the request entities** — request content never travels on the messages channel;
     `incomingRequestsAdded` and `outgoingRequestsAdded` carry the request's `content` and sender `order`, both
     directions, and the receiver builds the chat message from them once the peer's chat exists, inheriting the order
@@ -113,6 +119,14 @@ Device transfer pages messages in modification order and stamps each update with
 sends it back as `DeviceTransferControl.resume(fromTimePoint:)`; the sender resumes with messages modified at or after
 it, so a page can arrive twice and application stays idempotent. Device sync collects "modified at or after" the
 checkpoint for the same reason: a row stamped in the checkpoint's millisecond is re-sent rather than lost.
+
+## Device Transfer Connection Attempts
+
+The run's attempt limit counts only attempts made after the other phone has answered (any signaling envelope) and
+that never opened a channel. Before the first envelope a failing attempt is retried after the first restart delay
+without counting or recording a diagnostic; the idle deadline bounds a silent peer and ends the run with
+`idleTimeout`, which the receiver turns into a republished request. A channel that opened and dropped resets the count
+and is not itself a failed attempt.
 
 ## Data-Channel Flow Control
 

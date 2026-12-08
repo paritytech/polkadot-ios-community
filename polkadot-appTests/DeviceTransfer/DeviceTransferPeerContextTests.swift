@@ -1,6 +1,7 @@
 @testable import polkadot_app
 import Foundation
 import MessageExchangeKit
+import StructuredConcurrency
 import StructuredConcurrencyTestSupport
 import SubstrateSdk
 import Testing
@@ -10,6 +11,7 @@ struct DeviceTransferPeerContextTests {
     private let components = TransferContextComponents()
     private let rejections = AsyncStream.makeStream(of: Void.self)
     private let clock = ManualClock()
+    private let diagnostic = RecordingIssueDiagnostic()
     private let firstRestartDelay = DeviceSyncRestartDelayPolicy().delay(forAttempt: 1)
 
     @Test("A completed transfer ends the run and closes the signaling session")
@@ -60,28 +62,98 @@ struct DeviceTransferPeerContextTests {
         #expect(clock.pendingSleepCount(for: firstRestartDelay) == 0)
     }
 
-    @Test("Attempts that keep failing before the channel opens end the run instead of reconnecting forever")
+    @Test("Once the other phone answered, attempts that keep failing before the channel opens end the run")
     func failedConnectionsEndRun() async throws {
-        let context = makeContext(failedConnectionsLimit: 3)
+        let delegate = DeviceSyncPeerSessionDelegate(peerLogger: MockLogger())
+        let context = makeContext(sessionDelegate: delegate, failedConnectionsLimit: 3)
         let policy = DeviceSyncRestartDelayPolicy()
+        let answers = DeviceSyncTestEventRecorder<Void>()
+        try Self.answerPeer(delegate)
 
-        let run = Task { try await context.run { _ in throw FailedAttemptError() } }
+        let run = Task {
+            try await context.run(onEvent: { if $0 == .peerFound { answers.record(()) } }) { _ in
+                _ = await answers.waitForCount(1)
+                throw FailedAttemptError()
+            }
+        }
         await clock.resumeSleep(for: policy.delay(forAttempt: 1))
         await clock.resumeSleep(for: policy.delay(forAttempt: 2))
 
         await #expect(throws: DeviceTransferRunError.connectionFailed) { try await run.value }
         #expect(components.flowCount == 3)
+        #expect(diagnostic.failureCount == 3)
+    }
+
+    @Test(
+        "Before the other phone answers, failing attempts never end the run; the idle deadline does",
+        arguments: [SilentPeerFailure.timeout, .disconnect]
+    )
+    func silentPeerKeepsRetryingUntilTheIdleDeadline(failure: SilentPeerFailure) async throws {
+        let context = makeContext(failedConnectionsLimit: 3)
+        let retryDelay = DeviceSyncRestartDelayPolicy().delay(forAttempt: 1)
+
+        let run = Task { try await context.run { _ in throw failure.error } }
+        for _ in 1 ... 6 {
+            await clock.resumeSleep(for: retryDelay)
+        }
+        await clock.resumeSleep(for: DeviceTransferConstants.runIdleTimeout)
+
+        await #expect(throws: DeviceTransferContextError.idleTimeout) { try await run.value }
+        #expect(components.flowCount >= 7)
+        #expect(diagnostic.failureCount == 0)
+    }
+
+    @Test("A channel that opened and dropped resets the count and is not a failed attempt itself")
+    func droppedChannelIsNotAFailedAttempt() async throws {
+        let delegate = DeviceSyncPeerSessionDelegate(peerLogger: MockLogger())
+        let context = makeContext(sessionDelegate: delegate, failedConnectionsLimit: 2)
+        let attempts = DeviceSyncTestEventRecorder<Void>()
+        let openings = DeviceSyncTestEventRecorder<Void>()
+        let answers = DeviceSyncTestEventRecorder<Void>()
+        try Self.answerPeer(delegate)
+
+        let run = Task {
+            try await context.run(onEvent: { event in
+                if event == .channelOpened { openings.record(()) }
+                if event == .peerFound { answers.record(()) }
+            }) { flow in
+                attempts.record(())
+                _ = await answers.waitForCount(1)
+                guard attempts.snapshot.count == 1 else { throw FailedAttemptError() }
+
+                let mock = try #require(flow as? MockDevicePeerConnectionFlow)
+                await mock.sendState(.connected)
+                _ = await openings.waitForCount(1)
+                throw DeviceTransferRunError.disconnected
+            }
+        }
+        for _ in 1 ... 2 {
+            await clock.resumeSleep(for: firstRestartDelay)
+        }
+
+        await #expect(throws: DeviceTransferRunError.connectionFailed) { try await run.value }
+        #expect(components.flowCount == 3)
+        #expect(diagnostic.recoveryCount == 1)
+        #expect(diagnostic.failureCount == 2)
+        #expect(diagnostic.lastCounters == ["attempts": 2])
     }
 
     @Test("An attempt that opened the channel starts the count over, with the restart delay starting over")
     func openedChannelKeepsRunGoing() async throws {
-        let context = makeContext(failedConnectionsLimit: 3)
+        let delegate = DeviceSyncPeerSessionDelegate(peerLogger: MockLogger())
+        let context = makeContext(sessionDelegate: delegate, failedConnectionsLimit: 3)
         let attempts = DeviceSyncTestEventRecorder<Void>()
         let openings = DeviceSyncTestEventRecorder<Void>()
+        let answers = DeviceSyncTestEventRecorder<Void>()
+        try Self.answerPeer(delegate)
 
         let run = Task {
-            try await context.run(onEvent: { if $0 == .channelOpened { openings.record(()) } }) { flow in
+            try await context.run(onEvent: { event in
+                if event == .channelOpened { openings.record(()) }
+                if event == .peerFound { answers.record(()) }
+            }) { flow in
                 attempts.record(())
+                _ = await answers.waitForCount(1)
                 let attempt = attempts.snapshot.count
                 guard attempt <= 4 else { return }
 
@@ -97,6 +169,7 @@ struct DeviceTransferPeerContextTests {
         try await run.value
 
         #expect(components.flowCount == 5)
+        #expect(diagnostic.failureCount == 0)
     }
 
     @Test("An abort from the other phone ends the run without another connection")
@@ -120,16 +193,6 @@ struct DeviceTransferPeerContextTests {
                 try await clock.sleep(for: .seconds(30))
             }
         }
-    }
-
-    @Test("Without a statement or an open channel for the idle deadline, the run ends")
-    func idleDeadlineEndsRun() async throws {
-        let context = makeContext()
-
-        let run = Task { try await context.run { _ in throw DeviceTransferRunError.disconnected } }
-        await clock.resumeSleep(for: DeviceTransferConstants.runIdleTimeout)
-
-        await #expect(throws: DeviceTransferContextError.idleTimeout) { try await run.value }
     }
 
     @Test("An open data channel stops the idle deadline")
@@ -188,9 +251,18 @@ private extension DeviceTransferPeerContextTests {
             components: components,
             sessionDelegate: sessionDelegate,
             rejections: rejections.stream,
-            settings: DeviceTransferPeerContextSettings(failedConnectionsLimit: failedConnectionsLimit, clock: clock),
+            settings: DeviceTransferPeerContextSettings(
+                failedConnectionsLimit: failedConnectionsLimit,
+                connectionDiagnostic: diagnostic,
+                clock: clock
+            ),
             logger: MockLogger()
         )
+    }
+
+    /// Any envelope from the other phone, so the context knows it has answered.
+    static func answerPeer(_ delegate: DeviceSyncPeerSessionDelegate) throws {
+        try deliverReconnected(offerId: "answer", to: delegate)
     }
 
     static func deliverReconnected(offerId: String, to delegate: DeviceSyncPeerSessionDelegate) throws {
@@ -232,3 +304,15 @@ private final class TransferContextComponents: DeviceTransferPeerComponentMaking
 }
 
 private struct FailedAttemptError: Error {}
+
+enum SilentPeerFailure {
+    case timeout
+    case disconnect
+
+    var error: Error {
+        switch self {
+        case .timeout: TimeoutError()
+        case .disconnect: DeviceTransferRunError.disconnected
+        }
+    }
+}

@@ -19,7 +19,8 @@ enum DeviceTransferContextError: Error, Equatable {
 struct DeviceTransferPeerContextSettings {
     var idleTimeout = DeviceTransferConstants.runIdleTimeout
     var restartDelayPolicy = DeviceSyncRestartDelayPolicy()
-    /// Failed attempts in a row that never opened the channel before the run gives up.
+    /// Attempts in a row that fail after the peer has answered and never open the channel before the run gives up;
+    /// a silent peer is bounded by `idleTimeout` instead.
     var failedConnectionsLimit = 5
     var connectionDiagnostic: IssueDiagnostic = NoopIssueDiagnostic()
     var clock: any Clock<Duration> = ContinuousClock()
@@ -45,6 +46,8 @@ actor DeviceTransferPeerContext {
     private var currentAttempt: Task<Void, Error>?
     private var isReplacingAttempt = false
     private var attemptOpenedChannel = false
+    private var hasAttempted = false
+    private var hasPeerAnswered = false
 
     init(
         components: any DeviceTransferPeerComponentMaking,
@@ -118,7 +121,7 @@ private extension DeviceTransferPeerContext {
 
             let attempt = await startAttempt(
                 session: session,
-                isRetry: failedAttempts > 0 || isReplacingAttempt,
+                isRetry: hasAttempted || isReplacingAttempt,
                 connectionRun: connectionRun
             )
 
@@ -152,6 +155,7 @@ private extension DeviceTransferPeerContext {
 
         isReplacingAttempt = false
         attemptOpenedChannel = false
+        hasAttempted = true
         let flow = components.makeConnectionFlow(session: session)
         let states = await flow.states.makeAsyncIterator()
 
@@ -174,7 +178,8 @@ private extension DeviceTransferPeerContext {
         return attempt
     }
 
-    /// Counts failed attempts since the channel last opened; failures on the data itself are the client's to end.
+    /// Only attempts made after the peer answered and that never opened the channel count toward the limit; the idle
+    /// deadline bounds everything else. Failures on the data itself are the client's to end.
     func waitBeforeRetry(after error: Error, failedAttempts: inout Int) async throws {
         setConnected(false)
 
@@ -183,6 +188,15 @@ private extension DeviceTransferPeerContext {
         if attemptOpenedChannel {
             failedAttempts = 0
             settings.connectionDiagnostic.recordRecovery(for: Self.connectionKey)
+            logger.warning("Device transfer connection dropped: \(error); reconnecting")
+            try await settings.clock.sleep(for: settings.restartDelayPolicy.delay(forAttempt: 1))
+            return
+        }
+
+        guard hasPeerAnswered else {
+            logger.warning("Device transfer connection attempt failed before the other phone answered: \(error)")
+            try await settings.clock.sleep(for: settings.restartDelayPolicy.delay(forAttempt: 1))
+            return
         }
 
         failedAttempts += 1
@@ -210,6 +224,7 @@ private extension DeviceTransferPeerContext {
     func pumpEnvelopes(into session: DeviceSyncSignalingSession) async -> Outcome {
         for await batch in sessionDelegate.incomingEnvelopes {
             restartIdleTimer()
+            hasPeerAnswered = true
             onEvent(.peerFound)
 
             if let reconnection = await session.reconnection(in: batch) {

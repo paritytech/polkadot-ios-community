@@ -352,6 +352,7 @@ private extension DeviceSyncChatStateTests {
     func applySyncedMessages(_ messages: [Chat.DeviceSyncWireMessage]) async throws {
         let applier = DeviceSyncIncomingUpdateApplier(
             remoteContactResolver: MockRemoteContactResolver(result: .success(remoteContact)),
+            noContactStrategy: DeviceSyncRetryOnceNoContactStrategy(),
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: receiver),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: receiver),
             messageRepositoryFactory: ChatMessageRepositoryFactory(storageFacade: receiver),

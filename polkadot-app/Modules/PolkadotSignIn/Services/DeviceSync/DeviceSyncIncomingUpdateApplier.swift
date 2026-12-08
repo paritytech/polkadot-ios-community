@@ -2,9 +2,23 @@ import Foundation
 import MessageExchangeKit
 import Operation_iOS
 import IssueMonitoring
+import Products
+import SubstrateSdk
+
+/// An entity that could not be applied; the update carrying it is not acknowledged.
+struct DeviceSyncApplyError: Error {
+    let entity: Chat.DeviceSyncEntity
+    let underlying: Error
+}
+
+enum DeviceSyncContactResolutionError: Error {
+    case unresolved(AccountId)
+}
 
 final class DeviceSyncIncomingUpdateApplier {
     private let remoteContactResolver: RemoteContactResolving
+    private let noContactStrategy: any DeviceSyncNoContactStrategyProtocol
+    private let tldProvider: DotNsTldProviding
     private let contactRepositoryFactory: ChatContactRepositoryMaking
     private let chatRepositoryFactory: ChatRepositoryMaking
     private let messageRepositoryFactory: ChatMessageRepositoryMaking
@@ -18,6 +32,7 @@ final class DeviceSyncIncomingUpdateApplier {
 
     init(
         remoteContactResolver: RemoteContactResolving,
+        noContactStrategy: any DeviceSyncNoContactStrategyProtocol,
         contactRepositoryFactory: ChatContactRepositoryMaking,
         chatRepositoryFactory: ChatRepositoryMaking,
         messageRepositoryFactory: ChatMessageRepositoryMaking,
@@ -28,9 +43,11 @@ final class DeviceSyncIncomingUpdateApplier {
         contactsStorageService: ContactsLocalStorageServicing = ContactsLocalStorageService(),
         storageFacade: StorageFacadeProtocol = UserDataStorageFacade.shared,
         skippedEntityDiagnostic: IssueDiagnostic = NoopIssueDiagnostic(),
+        tldProvider: DotNsTldProviding = DotNsTldProviderFacade.shared,
         peerLogger: LoggerProtocol
     ) {
         self.remoteContactResolver = remoteContactResolver
+        self.noContactStrategy = noContactStrategy
         self.contactRepositoryFactory = contactRepositoryFactory
         self.chatRepositoryFactory = chatRepositoryFactory
         self.messageRepositoryFactory = messageRepositoryFactory
@@ -39,6 +56,7 @@ final class DeviceSyncIncomingUpdateApplier {
         self.coinageStateApplier = coinageStateApplier
         self.flow = flow
         self.skippedEntityDiagnostic = skippedEntityDiagnostic
+        self.tldProvider = tldProvider
         chatAcceptedApplier = DeviceSyncChatAcceptedApplier(
             storageFacade: storageFacade,
             contactsStorageService: contactsStorageService,
@@ -48,12 +66,13 @@ final class DeviceSyncIncomingUpdateApplier {
     }
 
     /// Returns the transfer states whose message hasn't arrived yet.
+    /// Throws `DeviceSyncApplyError` on the first failed entity, before the ack, so the sender resends the update.
     @discardableResult
     func apply(_ update: Chat.DeviceSyncUpdate) async throws -> [Chat.DeviceSyncCoinageMessageStatusUpdate] {
         var waitingStates: [Chat.DeviceSyncCoinageMessageStatusUpdate] = []
 
         for entity in update.entities {
-            waitingStates += await applyEntity(
+            waitingStates += try await applyEntity(
                 entity,
                 updateId: update.id,
                 updateTimePoint: update.timePoint
@@ -74,7 +93,7 @@ private extension DeviceSyncIncomingUpdateApplier {
         _ entity: Chat.DeviceSyncEntity,
         updateId: UInt32,
         updateTimePoint: UInt64
-    ) async -> [Chat.DeviceSyncCoinageMessageStatusUpdate] {
+    ) async throws -> [Chat.DeviceSyncCoinageMessageStatusUpdate] {
         do {
             switch entity {
             case let .devices(devices):
@@ -102,7 +121,7 @@ private extension DeviceSyncIncomingUpdateApplier {
             }
         } catch {
             peerLogger.error(
-                "Skipping failed entity in sync update id=\(updateId) " +
+                "Failed entity in sync update id=\(updateId) " +
                     "entity=\([entity].syncLogSummary): \(error)"
             )
             skippedEntityDiagnostic.recordFailure(
@@ -110,6 +129,7 @@ private extension DeviceSyncIncomingUpdateApplier {
                 error: error,
                 counters: [entity.logLabel: entity.itemCount]
             )
+            throw DeviceSyncApplyError(entity: entity, underlying: error)
         }
 
         return []
@@ -158,13 +178,15 @@ private extension DeviceSyncIncomingUpdateApplier {
                 guard let remoteContact = try await remoteContactResolver.fetch(
                     by: accountId
                 ) else {
-                    peerLogger.warning("No on-chain data for synced contact \(hex), skipping")
+                    try handleMissingContact(accountId)
                     continue
                 }
 
+                noContactStrategy.didResolve(accountId)
+
                 var contact = try Chat.Contact(
                     remoteContact: remoteContact,
-                    ownKeyId: .main()
+                    ownKeyId: .main(tldProvider: tldProvider)
                 )
                 contact.acceptedAt = Date.fromChatTimestamp(updateTimePoint)
 
@@ -178,6 +200,22 @@ private extension DeviceSyncIncomingUpdateApplier {
                 peerLogger.debug("Resolved and saved synced contact \(hex) with chat")
             }
         }
+    }
+
+    func handleMissingContact(_ accountId: AccountId) throws {
+        let hex = accountId.toHex()
+
+        if noContactStrategy.shouldRetry(missing: accountId) {
+            peerLogger.warning("No on-chain data for synced contact \(hex), failing the update to retry")
+            throw DeviceSyncContactResolutionError.unresolved(accountId)
+        }
+
+        peerLogger.warning("No on-chain data for synced contact \(hex), skipping")
+        skippedEntityDiagnostic.recordFailure(
+            for: "chatsAdded-unresolvable",
+            error: nil,
+            counters: ["contacts": 1]
+        )
     }
 
     func applyChatsRemoved(
@@ -232,9 +270,32 @@ private extension DeviceSyncIncomingUpdateApplier {
         let messagesToSave = try await incomingMessageFilter.filterMessagesToApply(
             in: localMessages
         )
-        let operation = messageRepository.saveOperation({ messagesToSave }, { [] })
-        try await operation.asyncExecute()
+        let applied = try await saveMessagesPerChat(messagesToSave, repository: messageRepository)
 
-        peerLogger.debug("Applied \(messagesToSave.count) of \(localMessages.count) message(s) from sync")
+        peerLogger.debug("Applied \(applied) of \(localMessages.count) message(s) from sync")
+    }
+
+    // Saved per chat so a chat skipped as unresolvable costs only its own rows, not the page.
+    func saveMessagesPerChat(
+        _ messages: [Chat.LocalMessage],
+        repository: AnyDataProviderRepository<Chat.LocalMessage>
+    ) async throws -> Int {
+        var applied = 0
+
+        for (chatId, group) in Dictionary(grouping: messages, by: \.chatId) {
+            do {
+                try await repository.saveOperation({ group }, { [] }).asyncExecute()
+                applied += group.count
+            } catch ChatMessageEntityMapper.MapperError.missingChat {
+                peerLogger.warning("Skipping \(group.count) message(s) for missing chat \(chatId)")
+                skippedEntityDiagnostic.recordFailure(
+                    for: "messages-missing-chat",
+                    error: nil,
+                    counters: ["messages": group.count]
+                )
+            }
+        }
+
+        return applied
     }
 }
