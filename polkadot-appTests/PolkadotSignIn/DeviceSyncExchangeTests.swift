@@ -161,12 +161,13 @@ struct DeviceSyncExchangeTests {
         await session.close()
     }
 
-    @Test("Failed incoming entity is skipped while remaining entities are applied and acked")
-    func failedIncomingEntityDoesNotBlockRemainingEntities() async throws {
+    @Test("A failed entity fails the session without an ack, and the entities after it are not applied")
+    func failedEntityFailsTheUpdateWithoutAck() async throws {
         let peerAccountId = Data(repeating: 38, count: 32)
         let contactAccountId = Data(repeating: 39, count: 32)
         let messageRepositoryFactory = MockChatMessageRepositoryFactory()
         let dataChannel = MockDevicePeerConnectionFlow(startResult: .success(()))
+        let failureRecorder = DeviceSyncFailureRecorder()
         let localMessage = Chat.LocalMessage(
             messageId: "message-after-failed-entity",
             chatId: .person(contactAccountId),
@@ -174,7 +175,7 @@ struct DeviceSyncExchangeTests {
             creationSource: .deviceSync,
             status: .outgoing(.sent),
             timestamp: 7_892,
-            content: .text("still applied"),
+            content: .text("not applied"),
             reactions: [],
             compactionId: nil,
             relatedMessages: []
@@ -184,6 +185,7 @@ struct DeviceSyncExchangeTests {
         let session = makeSession(
             peerAccountId: peerAccountId,
             flow: dataChannel,
+            failureRecorder: failureRecorder,
             remoteContactResolver: MockRemoteContactResolver(
                 result: .failure(MockDeviceSyncError.entityApplicationFailed)
             ),
@@ -200,11 +202,15 @@ struct DeviceSyncExchangeTests {
             timePoint: 7_892
         ))
 
-        let sentAck = await dataChannel.waitForSentAck()
+        let recorded = await failureRecorder.waitForRecordedFailure()
         let savedMessages = try await messageRepositoryFactory.fetchMessages()
 
-        #expect(savedMessages.contains { $0.messageId == localMessage.messageId })
-        #expect(sentAck == Chat.DeviceSyncUpdateAck(id: 49))
+        guard case .applyFailed = recorded.failure else {
+            Issue.record("Expected applyFailed, got \(recorded.failure)")
+            return
+        }
+        #expect(await dataChannel.sentAcks.isEmpty)
+        #expect(!savedMessages.contains { $0.messageId == localMessage.messageId })
 
         await session.close()
     }

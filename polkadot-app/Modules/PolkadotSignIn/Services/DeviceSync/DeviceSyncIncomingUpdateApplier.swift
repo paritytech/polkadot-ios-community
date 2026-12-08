@@ -2,6 +2,7 @@ import Foundation
 import MessageExchangeKit
 import Operation_iOS
 import IssueMonitoring
+import Products
 import SubstrateSdk
 
 /// An entity that could not be applied; the update carrying it is not acknowledged.
@@ -17,6 +18,7 @@ enum DeviceSyncContactResolutionError: Error {
 final class DeviceSyncIncomingUpdateApplier {
     private let remoteContactResolver: RemoteContactResolving
     private let unresolvedContacts: DeviceSyncUnresolvedContacts
+    private let tldProvider: DotNsTldProviding
     private let contactRepositoryFactory: ChatContactRepositoryMaking
     private let chatRepositoryFactory: ChatRepositoryMaking
     private let messageRepositoryFactory: ChatMessageRepositoryMaking
@@ -41,6 +43,7 @@ final class DeviceSyncIncomingUpdateApplier {
         contactsStorageService: ContactsLocalStorageServicing = ContactsLocalStorageService(),
         storageFacade: StorageFacadeProtocol = UserDataStorageFacade.shared,
         skippedEntityDiagnostic: IssueDiagnostic = NoopIssueDiagnostic(),
+        tldProvider: DotNsTldProviding = DotNsTldProviderFacade.shared,
         peerLogger: LoggerProtocol
     ) {
         self.remoteContactResolver = remoteContactResolver
@@ -53,6 +56,7 @@ final class DeviceSyncIncomingUpdateApplier {
         self.coinageStateApplier = coinageStateApplier
         self.flow = flow
         self.skippedEntityDiagnostic = skippedEntityDiagnostic
+        self.tldProvider = tldProvider
         chatAcceptedApplier = DeviceSyncChatAcceptedApplier(
             storageFacade: storageFacade,
             contactsStorageService: contactsStorageService,
@@ -182,7 +186,7 @@ private extension DeviceSyncIncomingUpdateApplier {
 
                 var contact = try Chat.Contact(
                     remoteContact: remoteContact,
-                    ownKeyId: .main()
+                    ownKeyId: .main(tldProvider: tldProvider)
                 )
                 contact.acceptedAt = Date.fromChatTimestamp(updateTimePoint)
 

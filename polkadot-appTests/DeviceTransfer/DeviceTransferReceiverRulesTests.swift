@@ -1,5 +1,6 @@
 @testable import polkadot_app
 import Foundation
+import IssueMonitoring
 import Keystore_iOS
 import Operation_iOS
 import SubstrateSdk
@@ -52,6 +53,115 @@ struct DeviceTransferReceiverRulesTests {
         #expect(stored?.devices == [])
     }
 
+    @Test("A failed entity fails the update before the ack, and the entities after it are not applied")
+    func failedContactResolutionFailsTheUpdateWithoutAck() async throws {
+        let flow = MockDevicePeerConnectionFlow(startResult: .success(()))
+        let applier = makeUpdateApplier(
+            resolver: MockRemoteContactResolver(result: .failure(MockDeviceSyncError.entityApplicationFailed)),
+            flow: flow
+        )
+        let update = try Chat.DeviceSyncUpdate(
+            id: 1,
+            entities: [.chatsAdded([.contact(accountId: unknownPeer)]), .messages([makeText("after", order: 1)])],
+            timePoint: 4_000
+        )
+
+        await #expect(throws: DeviceSyncApplyError.self) { try await applier.apply(update) }
+
+        #expect(await flow.sentAcks.isEmpty)
+        #expect(try await storedOrders()["after"] == nil)
+    }
+
+    @Test("A contact the chain returns nothing for fails the update once, then is skipped on the resend")
+    func unresolvableContactIsRetriedOnceThenSkipped() async throws {
+        let unresolved = DeviceSyncUnresolvedContacts()
+        let flow = MockDevicePeerConnectionFlow(startResult: .success(()))
+        let diagnostic = RecordingIssueDiagnostic()
+        let applier = try makeUpdateApplier(
+            resolver: MockRemoteContactResolver(results: [knownPeer: .success(knownRemoteContact)]),
+            flow: flow,
+            unresolvedContacts: unresolved,
+            diagnostic: diagnostic
+        )
+        let update = Chat.DeviceSyncUpdate(
+            id: 1,
+            entities: [.chatsAdded([.contact(accountId: knownPeer), .contact(accountId: unknownPeer)])],
+            timePoint: 4_000
+        )
+
+        await #expect(throws: DeviceSyncApplyError.self) { try await applier.apply(update) }
+        #expect(await flow.sentAcks.isEmpty)
+
+        try await applier.apply(update)
+
+        #expect(await flow.sentAcks == [Chat.DeviceSyncUpdateAck(id: 1)])
+        #expect(try await storedContact(knownPeer) != nil)
+        #expect(try await storedContact(unknownPeer) == nil)
+        #expect(diagnostic.lastCounters == ["contacts": 1])
+    }
+
+    @Test("Messages of a skipped contact are the only ones lost from their page")
+    func unresolvableContactLosesOnlyItsOwnMessages() async throws {
+        let unresolved = DeviceSyncUnresolvedContacts()
+        let flow = MockDevicePeerConnectionFlow(startResult: .success(()))
+        let diagnostic = RecordingIssueDiagnostic()
+        let applier = try makeUpdateApplier(
+            resolver: MockRemoteContactResolver(results: [knownPeer: .success(knownRemoteContact)]),
+            flow: flow,
+            unresolvedContacts: unresolved,
+            diagnostic: diagnostic
+        )
+        try await skipUnknownPeer(with: applier)
+        let page = try Chat.DeviceSyncUpdate(
+            id: 2,
+            entities: [.messages([
+                makeText("known", order: 1, peer: knownPeer),
+                makeText("unknown", order: 2, peer: unknownPeer)
+            ])],
+            timePoint: 4_001
+        )
+
+        try await applier.apply(page)
+
+        let orders = try await storedOrders()
+        #expect(orders["known"] == 1)
+        #expect(orders["unknown"] == nil)
+        #expect(await flow.sentAcks.last == Chat.DeviceSyncUpdateAck(id: 2))
+        #expect(diagnostic.lastCounters == ["messages": 1])
+    }
+
+    @Test("A contact that resolves is forgotten, so a later nil for it is retried again instead of skipped")
+    func resolvedContactIsForgotten() async throws {
+        let unresolved = DeviceSyncUnresolvedContacts()
+        let flow = MockDevicePeerConnectionFlow(startResult: .success(()))
+        let nilResolver = makeUpdateApplier(
+            resolver: MockRemoteContactResolver(result: .success(nil)),
+            flow: flow,
+            unresolvedContacts: unresolved
+        )
+        let resolving = try makeUpdateApplier(
+            resolver: MockRemoteContactResolver(result: .success(knownRemoteContact)),
+            flow: flow,
+            unresolvedContacts: unresolved
+        )
+        let added = Chat.DeviceSyncUpdate(
+            id: 1,
+            entities: [.chatsAdded([.contact(accountId: knownPeer)])],
+            timePoint: 1
+        )
+        let removed = Chat.DeviceSyncUpdate(
+            id: 2,
+            entities: [.chatsRemoved([.contact(accountId: knownPeer)])],
+            timePoint: 2
+        )
+
+        await #expect(throws: DeviceSyncApplyError.self) { try await nilResolver.apply(added) }
+        try await resolving.apply(added)
+        try await nilResolver.apply(removed)
+
+        await #expect(throws: DeviceSyncApplyError.self) { try await nilResolver.apply(added) }
+    }
+
     @Test("The checkpoint belongs to the sender installation that set it")
     func checkpointIsPerSender() {
         let store = DeviceTransferCheckpointStore(settingsManager: InMemorySettingsManager())
@@ -67,8 +177,52 @@ struct DeviceTransferReceiverRulesTests {
 }
 
 private extension DeviceTransferReceiverRulesTests {
+    var knownPeer: AccountId { Data(repeating: 0x31, count: 32) }
+    var unknownPeer: AccountId { Data(repeating: 0x32, count: 32) }
+
+    var knownRemoteContact: Chat.RemoteContact {
+        get throws {
+            try Chat.RemoteContact(
+                accountId: knownPeer,
+                username: "known",
+                chatPublicKey: Chat.PublicKey(rawData: Data(repeating: 0x33, count: 32)),
+                imageData: nil
+            )
+        }
+    }
+
     func peerAccountId() throws -> Data {
         try #require(world.chatManager.chatId.accountId)
+    }
+
+    func skipUnknownPeer(with applier: DeviceSyncIncomingUpdateApplier) async throws {
+        let update = Chat.DeviceSyncUpdate(
+            id: 1,
+            entities: [.chatsAdded([.contact(accountId: knownPeer), .contact(accountId: unknownPeer)])],
+            timePoint: 4_000
+        )
+        await #expect(throws: DeviceSyncApplyError.self) { try await applier.apply(update) }
+        try await applier.apply(update)
+    }
+
+    func makeText(_ messageId: String, order: UInt64, peer: AccountId? = nil) throws -> Chat.DeviceSyncWireMessage {
+        try Chat.DeviceSyncWireMessage(
+            remote: Chat.RemoteMessage(
+                messageId: messageId,
+                timestamp: 1_000 + order,
+                versioned: .v1(Chat.RemoteMessageContentV1(content: .text(messageId)))
+            ),
+            peerId: peer ?? peerAccountId(),
+            status: .incoming(.seen),
+            order: order
+        )
+    }
+
+    func storedContact(_ accountId: AccountId) async throws -> Chat.Contact? {
+        try await ChatContactRepositoryFactory(storageFacade: world.facade)
+            .createRepository(forFilter: nil)
+            .fetchOperation(by: { accountId.toHex() }, options: .init())
+            .asyncExecute()
     }
 
     func makeMessage(
@@ -91,10 +245,16 @@ private extension DeviceTransferReceiverRulesTests {
         )
     }
 
-    func makeUpdateApplier(contacts: ContactsLocalStorageServicing) -> DeviceSyncIncomingUpdateApplier {
+    func makeUpdateApplier(
+        contacts: ContactsLocalStorageServicing? = nil,
+        resolver: MockRemoteContactResolver = MockRemoteContactResolver(result: .success(nil)),
+        flow: MockDevicePeerConnectionFlow = MockDevicePeerConnectionFlow(startResult: .success(())),
+        unresolvedContacts: DeviceSyncUnresolvedContacts = DeviceSyncUnresolvedContacts(),
+        diagnostic: IssueDiagnostic = NoopIssueDiagnostic()
+    ) -> DeviceSyncIncomingUpdateApplier {
         DeviceSyncIncomingUpdateApplier(
-            remoteContactResolver: MockRemoteContactResolver(result: .success(nil)),
-            unresolvedContacts: DeviceSyncUnresolvedContacts(),
+            remoteContactResolver: resolver,
+            unresolvedContacts: unresolvedContacts,
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: world.facade),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: world.facade),
             messageRepositoryFactory: SenderOrderChatMessageRepositoryFactory(
@@ -109,9 +269,12 @@ private extension DeviceTransferReceiverRulesTests {
                 logger: MockLogger()
             ),
             coinageStateApplier: EmptyCoinageStateApplier(),
-            flow: MockDevicePeerConnectionFlow(startResult: .success(())),
-            contactsStorageService: contacts,
+            flow: flow,
+            contactsStorageService: contacts
+                ?? ContactsLocalStorageService(storageFacade: world.facade, logger: MockLogger()),
             storageFacade: world.facade,
+            skippedEntityDiagnostic: diagnostic,
+            tldProvider: StubDotNsTldProvider(tld: "dot"),
             peerLogger: MockLogger()
         )
     }
