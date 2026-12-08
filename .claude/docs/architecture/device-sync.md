@@ -134,9 +134,7 @@ The active installation record is one statement per channel, and the store keeps
 rejecting an equal or lower one with `channelPriorityTooLow`. `ActiveInstallationService` ranks records by that same
 expiry (ties go to the greater installation id) and publishes with `max(clock priority, current expiry + 1)`, where the
 current expiry is read from the newest statement on the topic, readable or not. `activatedAt` is display-only. A
-rejection is retried by recomputing from the newest delivered record, never by bumping blindly, so a phone whose clock
-is behind the record can still take over and a record from a clock set ahead can be replaced. Spec: device-transfer.md
-section 8.
+rejection is retried by recomputing from the newest delivered record.
 
 ## Data-Channel Flow Control
 
