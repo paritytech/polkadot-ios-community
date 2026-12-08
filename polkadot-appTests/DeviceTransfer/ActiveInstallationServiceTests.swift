@@ -12,12 +12,14 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct ActiveInstallationServiceTests {
     private let store = MockStatementStore()
+    private let channelStore: ChannelStatementStore
     private let schedule: DeviceTransferKeySchedule
     private let ownId = Data(repeating: 0x01, count: 32)
     private let otherId = Data(repeating: 0x02, count: 32)
 
     init() throws {
         schedule = try DeviceTransferKeySchedule(entropy: Data(repeating: 0x01, count: 16))
+        channelStore = ChannelStatementStore(store: store)
     }
 
     @Test("With no record on the topic the installation is active at once; its record lands once the lite person is in")
@@ -230,16 +232,14 @@ struct ActiveInstallationServiceTests {
         #expect(connection.submittedCount == 0)
     }
 
-    @Test("A newer record from another phone turns the active installation inactive")
-    func newerRecordTakesOver() async throws {
-        let dates = MockDateProvider()
-        let service = makeService(installationId: ownId, dates: dates)
+    @Test("A phone whose clock is behind the current record still takes over by publishing past it")
+    func clockBehindTheRecordStillTakesOver() async throws {
+        let service = makeService(installationId: ownId, priority: 1_000)
         await service.setup(configuration: configuration())
         _ = await waitForStatus(of: service) { $0 == .active }
         try await waitForRecords(1)
 
-        await dates.advance(by: 10)
-        let other = makeService(installationId: otherId, dates: dates)
+        let other = makeService(installationId: otherId, priority: 500)
         await other.setup(configuration: configuration())
         _ = await waitForStatus(of: other) { $0 != .unknown }
         try await other.publishSelf()
@@ -250,56 +250,91 @@ struct ActiveInstallationServiceTests {
             return
         }
         #expect(record.installationId == otherId)
+        #expect(try storedExpiries()[otherId] == 1_001)
     }
 
-    @Test("An older record arriving late doesn't take the active status back")
-    func olderRecordDoesNotWin() async throws {
-        let dates = MockDateProvider()
-        let late = makeService(installationId: otherId, dates: dates)
-        await dates.advance(by: 10)
-        let service = makeService(installationId: ownId, dates: dates)
+    @Test("A first install whose publish loses the race to another record stays quiet once it sees that record")
+    func firstInstallRejectedByARaceStaysQuiet() async throws {
+        channelStore.seed(channel: schedule.activeDeviceTopic, expiry: 1_000)
+        let clock = ManualClock()
+        let service = makeService(installationId: ownId, priority: 500, clock: clock)
+
         await service.setup(configuration: configuration())
         _ = await waitForStatus(of: service) { $0 == .active }
-        try await waitForRecords(1)
+        await clock.waitForSleep(for: .seconds(1))
+        try store.insertStatement(with: makeBuilder(payload: sealed(otherId), expiry: 1_000))
+        let status = await waitForStatus(of: service) { $0 != .active }
+        await clock.resumeSleep(for: .seconds(1))
 
-        await dates.advance(by: -5)
-        await late.setup(configuration: configuration())
-        _ = await waitForStatus(of: late) { $0 != .unknown }
-        try await late.publishSelf()
-        await service.throttle()
-
-        let restarted = makeService(installationId: ownId, dates: dates)
-        await restarted.setup(configuration: configuration())
-
-        #expect(try storedRecords().count == 2)
-        #expect(await waitForStatus(of: restarted) { $0 != .unknown } == .active)
+        #expect(try status == .inactive(#require(storedRecords().first)))
+        #expect(channelStore.rejectedCount == 1)
+        #expect(try storedRecords().map(\.installationId) == [otherId])
     }
 
-    @Test("Records activated at the same time go to the greater installation id")
-    func tieGoesToGreaterInstallationId() async throws {
-        let dates = MockDateProvider()
-        let lower = makeService(installationId: ownId, dates: dates)
-        let greater = makeService(installationId: otherId, dates: dates)
-        await lower.setup(configuration: configuration())
-        _ = await waitForStatus(of: lower) { $0 == .active }
-        try await waitForRecords(1)
+    @Test("Records with equal expiry in the history go to the greater installation id")
+    func equalExpiryGoesToGreaterInstallationId() async throws {
+        let connection = try PagedStatementStore(pages: [
+            StatementsPage(
+                statements: [
+                    makeBuilder(payload: sealed(otherId), expiry: 7).build().encodedStatement,
+                    makeBuilder(payload: sealed(ownId), expiry: 7).build().encodedStatement
+                ],
+                isComplete: true
+            )
+        ])
+        let service = makeService(installationId: ownId)
 
-        await greater.setup(configuration: configuration())
-        _ = await waitForStatus(of: greater) { $0 != .unknown }
-        try await greater.publishSelf()
+        await service.setup(configuration: configuration(connection: connection))
 
-        let status = await waitForStatus(of: lower) { $0 != .active }
+        let status = await waitForStatus(of: service) { $0 != .unknown }
         guard case let .inactive(record) = status else {
             Issue.record("Expected inactive, got \(status)")
             return
         }
         #expect(record.installationId == otherId)
     }
+
+    @Test("A publish rejected for a record it hasn't seen yet is retried with that record's expiry")
+    func rejectedPublishRetriesWithTheNewExpiry() async throws {
+        let service = makeService(installationId: ownId, priority: 1_000)
+        await service.setup(configuration: configuration())
+        _ = await waitForStatus(of: service) { $0 == .active }
+        try await waitForRecords(1)
+        channelStore.seed(channel: schedule.activeDeviceTopic, expiry: 2_000)
+        let retryClock = ManualClock()
+
+        let publishing = Task {
+            try await service.publishSelf(retry: .init(attempts: 3, delay: .seconds(1), clock: retryClock))
+        }
+        await retryClock.waitForSleep(for: .seconds(1))
+        try store.insertStatement(with: makeBuilder(payload: sealed(otherId), expiry: 2_000))
+        _ = await waitForStatus(of: service) { $0 != .active }
+        await retryClock.resumeSleep(for: .seconds(1))
+        try await publishing.value
+
+        #expect(await currentStatus(of: service) == .active)
+        #expect(channelStore.rejectedCount == 1)
+        #expect(try storedExpiries()[ownId] == 2_001)
+    }
+
+    @Test("Making this phone active by hand publishes past a record it cannot read")
+    func manualActivationPublishesPastAnUnreadableRecord() async throws {
+        try await channelStore.submitStatement(with: makeBuilder(payload: Data([1, 2, 3]), expiry: 3_000))
+        let service = makeService(installationId: ownId, priority: 100)
+        await service.setup(configuration: configuration())
+        #expect(await waitForStatus(of: service) { $0 != .unknown } == .unreadable)
+
+        try await service.publishSelf()
+
+        #expect(await currentStatus(of: service) == .active)
+        #expect(try storedExpiries()[ownId] == 3_001)
+    }
 }
 
 private extension ActiveInstallationServiceTests {
     func makeService(
         installationId: Data,
+        priority: UInt64 = 1_000,
         dates: MockDateProvider = MockDateProvider(),
         statusStore: InstallationStatusStoring = IgnoringInstallationStatusStore(),
         clock: ManualClock = ManualClock()
@@ -311,6 +346,7 @@ private extension ActiveInstallationServiceTests {
             installationProvider: FixedInstallationProvider(installationId: installationId),
             publishSettings: ActiveInstallationPublishSettings(
                 deviceInfo: DeviceSystemInfo(model: "iPhone 17 Pro", operatingSystem: "iOS 26.1"),
+                priorityFactory: FixedStatementPriorityFactory(timestampPriority: priority),
                 dateProvider: dates,
                 firstInstallRetryDelay: .seconds(1),
                 firstInstallMaxRetryDelay: .seconds(1),
@@ -330,10 +366,11 @@ private extension ActiveInstallationServiceTests {
     }
 
     func configuration(
+        connection: (any StatementStoreConnecting)? = nil,
         lightPerson: any PersonStatusWaiting = IncludedPersonStatusWaiter()
     ) -> ActiveInstallationConfiguration {
         ActiveInstallationConfiguration(
-            connection: store,
+            connection: connection ?? channelStore,
             signer: StubStatementSigner(accountId: Data(repeating: 0x0A, count: 32)),
             lightPerson: lightPerson
         )
@@ -349,15 +386,39 @@ private extension ActiveInstallationServiceTests {
         .matchAll([schedule.activeDeviceTopic])
     }
 
-    func makeBuilder(payload: Data) throws -> StatementSubmitParametersBuilder {
+    func makeBuilder(payload: Data, expiry: UInt64 = 1) throws -> StatementSubmitParametersBuilder {
         try StatementSubmitParametersBuilder(
             signer: StubStatementSigner(accountId: Data(repeating: 0x0A, count: 32)),
             logger: nil
         )
         .addTopic1(schedule.activeDeviceTopic)
         .addChannel(schedule.activeDeviceTopic)
-        .addExpiry(1)
+        .addExpiry(expiry)
         .addScaleEncodedPayload(payload.scaleEncoded())
+    }
+
+    func sealed(_ installationId: Data) throws -> Data {
+        try ActiveInstallationRecordCipher(activeKey: schedule.activeKey).seal(ActiveInstallation(
+            installationId: installationId,
+            deviceModel: "iPhone",
+            operatingSystem: "iOS",
+            activatedAt: 0
+        ))
+    }
+
+    func storedExpiries() throws -> [Data: UInt64] {
+        let cipher = ActiveInstallationRecordCipher(activeKey: schedule.activeKey)
+        var expiries: [Data: UInt64] = [:]
+
+        for encoded in try store.getStatements(with: topicFilter()) {
+            let statement = try Statement.fromScaleEncoded(encoded)
+            let payload = try #require(statement.getScaleEncodedPayload())
+            guard let record = try cipher.open(Data.fromScaleEncoded(payload)) else { continue }
+            // The mock keeps replaced statements, so the newest expiry per installation is what the store would hold.
+            expiries[record.installationId] = max(expiries[record.installationId] ?? 0, statement.getExpiry() ?? 0)
+        }
+
+        return expiries
     }
 
     func storedRecords() throws -> [ActiveInstallation] {
