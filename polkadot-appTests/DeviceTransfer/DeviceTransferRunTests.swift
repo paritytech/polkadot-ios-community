@@ -270,7 +270,7 @@ final class DeviceTransferRunTests {
     func repeatedApplyFailureAbortsBothPhones() async throws {
         let shared = ReceiverRunState(
             resolver: MockRemoteContactResolver(result: .failure(MockDeviceSyncError.entityApplicationFailed)),
-            applyRetryLimit: 2
+            retryStrategy: DeviceTransferRetryUpdateStrategy(limit: 2)
         )
         let entity = Chat.DeviceSyncEntity.chatsAdded([.contact(accountId: Data(repeating: 0x45, count: 32))])
 
@@ -283,18 +283,6 @@ final class DeviceTransferRunTests {
 
         await #expect(throws: DeviceTransferRunError.aborted(.internalError)) { try await second.receiving.value }
         #expect(try await second.controls.next() == .abort(.internalError))
-        #expect(shared.dataFailed.failureCount == 1)
-    }
-
-    @Test("A coinage entity that fails to apply aborts the transfer at once")
-    func coinageFailureAbortsAtOnce() async throws {
-        let shared = ReceiverRunState(coinageStateApplier: ThrowingCoinageStateApplier())
-
-        var run = try await startHandDrivenReceiver(state: shared)
-        try await run.senderSide.sendUpdate(Chat.DeviceSyncUpdate(id: 1, entities: [orphanClaim()], timePoint: 5_000))
-
-        await #expect(throws: DeviceTransferRunError.aborted(.internalError)) { try await run.receiving.value }
-        #expect(try await run.controls.next() == .abort(.internalError))
         #expect(shared.dataFailed.failureCount == 1)
     }
 
@@ -323,13 +311,11 @@ final class DeviceTransferRunTests {
 }
 
 private extension DeviceTransferRunTests {
-    /// What a receiver keeps across reconnects: the applier memory, the failure tracker and the data diagnostic.
+    /// What a receiver keeps across reconnects: the applier memory, the retry strategy and the data diagnostic.
     struct ReceiverRunState {
         var resolver = MockRemoteContactResolver(result: .success(nil))
-        var coinageStateApplier: (any DeviceSyncCoinageStateApplying)?
-        var applyRetryLimit = 3
+        var retryStrategy: any DeviceTransferRetryUpdateStrategyProtocol = DeviceTransferRetryUpdateStrategy()
         let unresolvedContacts = DeviceSyncUnresolvedContacts()
-        let applyFailures = DeviceTransferApplyFailures()
         let dataFailed = RecordingIssueDiagnostic()
     }
 
@@ -469,7 +455,7 @@ private extension DeviceTransferRunTests {
     ) -> DeviceTransferReceiverClient {
         let facade = receiver.facade
         let orderAllocator = InMemoryChatMessageOrderAllocator()
-        let coinageStateApplier = state.coinageStateApplier ?? DeviceSyncCoinageStateApplier(
+        let coinageStateApplier = DeviceSyncCoinageStateApplier(
             databaseService: facade.databaseService,
             coinKeyDeriver: CoinKeypairFactory(entropyManager: FixedRootEntropyManager()),
             transferStateStore: receiver.store,
@@ -499,9 +485,6 @@ private extension DeviceTransferRunTests {
             tldProvider: StubDotNsTldProvider(tld: "dot"),
             peerLogger: MockLogger()
         )
-        var settings = DeviceTransferReceiverSettings()
-        settings.applyRetryLimit = state.applyRetryLimit
-
         return DeviceTransferReceiverClient(
             flow: flow,
             senderInstallationId: senderInstallationId,
@@ -509,7 +492,7 @@ private extension DeviceTransferRunTests {
                 updateApplier: updateApplier,
                 coinageStateApplier: coinageStateApplier,
                 checkpointStore: checkpointStore,
-                applyFailures: state.applyFailures,
+                retryStrategy: state.retryStrategy,
                 deviceKeyManager: deviceKeyManager ?? receiverKeyManager,
                 filePuller: DeviceTransferFilePuller(
                     scanner: DeviceTransferMissingFileScanner(
@@ -522,8 +505,7 @@ private extension DeviceTransferRunTests {
                 claimsDroppedDiagnostic: claimsDropped,
                 logger: MockLogger(),
                 dataFailureDiagnostic: dataFailureDiagnostic
-            ),
-            settings: settings
+            )
         )
     }
 

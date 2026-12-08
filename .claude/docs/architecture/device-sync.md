@@ -74,7 +74,8 @@ DeviceSyncPeerEngineContext
 18. **A failed entity fails the update** — `DeviceSyncIncomingUpdateApplier` throws `DeviceSyncApplyError` on the
     first entity it cannot apply and sends no acknowledgement, so the sender resends from the checkpoint (sync: the
     session fails with `applyFailed` and is replaced after backoff; transfer: the receiver rethrows and the context
-    reconnects; three failures at the same checkpoint, or any coinage failure, abort both phones). A contact the chain
+    reconnects; `DeviceTransferRetryUpdateStrategy` gives up after three failures at the same checkpoint, which aborts
+    both phones). A contact the chain
     returns nothing for is retried once: the first nil fails the update, a second nil for the same id skips that
     contact, and messages whose chat is therefore absent are skipped per chat; both skips are counted by the
     entity-skipped diagnostic. The memory of nil ids lives above the connection (per sync service, per transfer run).

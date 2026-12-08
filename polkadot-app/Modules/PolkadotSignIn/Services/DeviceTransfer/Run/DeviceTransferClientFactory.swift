@@ -10,7 +10,7 @@ struct DeviceTransferClientDependencies {
     let coinageStateApplier: DeviceSyncCoinageStateApplying
     let contactsStorageService: ContactsLocalStorageServicing
     let checkpointStore: DeviceTransferCheckpointStoring
-    let applyFailures: DeviceTransferApplyFailures
+    let retryStrategy: any DeviceTransferRetryUpdateStrategyProtocol
     let deviceKeyManager: DeviceEncryptionKeyManaging
     let updateIdProvider: DeviceSyncUpdateIdProviding
     let dateProvider: any DateProviding
@@ -117,7 +117,7 @@ private extension DeviceTransferClientFactory {
             updateApplier: updateApplier,
             coinageStateApplier: dependencies.coinageStateApplier,
             checkpointStore: dependencies.checkpointStore,
-            applyFailures: dependencies.applyFailures,
+            retryStrategy: dependencies.retryStrategy,
             deviceKeyManager: dependencies.deviceKeyManager,
             filePuller: DeviceTransferFilePuller(
                 scanner: DeviceTransferMissingFileScanner(

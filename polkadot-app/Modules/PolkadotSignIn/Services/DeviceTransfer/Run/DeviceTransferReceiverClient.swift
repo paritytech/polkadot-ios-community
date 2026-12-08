@@ -11,8 +11,6 @@ enum DeviceTransferProgress: Equatable {
 struct DeviceTransferReceiverSettings {
     var connectTimeout: Duration = .seconds(45)
     var responseTimeout: Duration = .seconds(60)
-    /// Failed applies at one checkpoint before the transfer is aborted on both phones.
-    var applyRetryLimit = 3
     var clock: any Clock<Duration> = ContinuousClock()
 }
 
@@ -20,7 +18,7 @@ struct DeviceTransferReceiverDependencies {
     let updateApplier: DeviceSyncIncomingUpdateApplier
     let coinageStateApplier: DeviceSyncCoinageStateApplying
     let checkpointStore: DeviceTransferCheckpointStoring
-    let applyFailures: DeviceTransferApplyFailures
+    let retryStrategy: any DeviceTransferRetryUpdateStrategyProtocol
     let deviceKeyManager: DeviceEncryptionKeyManaging
     let filePuller: DeviceTransferFilePulling
     let claimsDroppedDiagnostic: IssueDiagnostic
@@ -79,7 +77,6 @@ private extension DeviceTransferReceiverClient {
         var session = DeviceTransferReceiverSession(
             senderInstallationId: senderInstallationId,
             dependencies: dependencies,
-            applyRetryLimit: settings.applyRetryLimit,
             onProgress: { onEvent(.progress($0)) }
         )
 
@@ -95,7 +92,6 @@ private extension DeviceTransferReceiverClient {
 private struct DeviceTransferReceiverSession {
     let senderInstallationId: Data
     let dependencies: DeviceTransferReceiverDependencies
-    let applyRetryLimit: Int
     let onProgress: @Sendable (DeviceTransferProgress) -> Void
 
     private var total: Int?
@@ -107,12 +103,10 @@ private struct DeviceTransferReceiverSession {
     init(
         senderInstallationId: Data,
         dependencies: DeviceTransferReceiverDependencies,
-        applyRetryLimit: Int,
         onProgress: @escaping @Sendable (DeviceTransferProgress) -> Void
     ) {
         self.senderInstallationId = senderInstallationId
         self.dependencies = dependencies
-        self.applyRetryLimit = applyRetryLimit
         self.onProgress = onProgress
     }
 
@@ -188,14 +182,13 @@ private extension DeviceTransferReceiverSession {
     }
 
     /// A rethrown failure drops the connection, and the reconnect resends from the checkpoint, which is saved only
-    /// after a successful apply. Coinage failures and a checkpoint that cannot be passed abort both phones.
+    /// after a successful apply. A checkpoint the strategy gives up on aborts both phones.
     @discardableResult
     func applyUpdate(_ update: Chat.DeviceSyncUpdate) async throws -> [Chat.DeviceSyncCoinageMessageStatusUpdate] {
         do {
             return try await dependencies.updateApplier.apply(update)
         } catch let error as DeviceSyncApplyError {
-            let failures = dependencies.applyFailures.recordFailure(atCheckpoint: storedCheckpoint)
-            if error.entity.isCoinage || failures >= applyRetryLimit {
+            guard dependencies.retryStrategy.shouldRetry(failedUpdateAt: storedCheckpoint) else {
                 throw DeviceTransferLocalFailure(underlying: error)
             }
             throw error
@@ -233,17 +226,5 @@ private extension DeviceTransferReceiverSession {
     func reportProgress() {
         guard let total else { return }
         onProgress(.syncing(applied: applied, total: total))
-    }
-}
-
-private extension Chat.DeviceSyncEntity {
-    var isCoinage: Bool {
-        switch self {
-        case .coinsHandedOff,
-             .coinageMessagesStatusUpdated:
-            true
-        default:
-            false
-        }
     }
 }
