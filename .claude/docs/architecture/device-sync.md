@@ -71,9 +71,13 @@ DeviceSyncPeerEngineContext
     later scans from repeatedly traversing the same interval.
 17. **Flow events require no replay buffer** — the exchange creates the update, acknowledgement, and state iterators
     before the engine starts the flow. Iterator creation synchronously registers all three passthrough subscriptions.
-18. **Incoming entity application is best effort** — an entity that cannot be applied is logged and skipped without
-    blocking the remaining entities. The update is still acknowledged after all entities are processed, so skipped
-    entities are not retried by the peer; only failure to send the acknowledgement fails the exchange.
+18. **A failed entity fails the update** — `DeviceSyncIncomingUpdateApplier` throws `DeviceSyncApplyError` on the
+    first entity it cannot apply and sends no acknowledgement, so the sender resends from the checkpoint (sync: the
+    session fails with `applyFailed` and is replaced after backoff; transfer: the receiver rethrows and the context
+    reconnects; three failures at the same checkpoint, or any coinage failure, abort both phones). A contact the chain
+    returns nothing for is retried once: the first nil fails the update, a second nil for the same id skips that
+    contact, and messages whose chat is therefore absent are skipped per chat; both skips are counted by the
+    entity-skipped diagnostic. The memory of nil ids lives above the connection (per sync service, per transfer run).
 19. **Request messages travel inside the request entities** — request content never travels on the messages channel;
     `incomingRequestsAdded` and `outgoingRequestsAdded` carry the request's `content` and sender `order`, both
     directions, and the receiver builds the chat message from them once the peer's chat exists, inheriting the order
