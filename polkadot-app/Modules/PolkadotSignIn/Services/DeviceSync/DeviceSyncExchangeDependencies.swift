@@ -8,6 +8,7 @@ struct DeviceSyncExchangePeer {
 
 struct DeviceSyncExchangeDependencies {
     let remoteContactResolver: RemoteContactResolving
+    let noContactStrategy: any DeviceSyncNoContactStrategyProtocol
     let deviceRepositoryFactory: LocalDeviceRepositoryMaking
     let contactRepositoryFactory: ChatContactRepositoryMaking
     let chatRepositoryFactory: ChatRepositoryMaking
@@ -36,6 +37,7 @@ extension DeviceSyncExchangeDependencies {
     ) -> DeviceSyncIncomingUpdateApplier {
         DeviceSyncIncomingUpdateApplier(
             remoteContactResolver: remoteContactResolver,
+            noContactStrategy: noContactStrategy,
             contactRepositoryFactory: contactRepositoryFactory,
             chatRepositoryFactory: chatRepositoryFactory,
             messageRepositoryFactory: messageRepositoryFactory,

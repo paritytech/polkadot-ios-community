@@ -5,10 +5,12 @@ struct DeviceTransferClientDependencies {
     let storageFacade: StorageFacadeProtocol
     let collector: DeviceTransferChangesCollecting
     let remoteContactResolver: RemoteContactResolving
+    let noContactStrategy: any DeviceSyncNoContactStrategyProtocol
     let chatStateApplier: DeviceSyncChatStateApplying
     let coinageStateApplier: DeviceSyncCoinageStateApplying
     let contactsStorageService: ContactsLocalStorageServicing
     let checkpointStore: DeviceTransferCheckpointStoring
+    let retryStrategy: any DeviceTransferRetryUpdateStrategyProtocol
     let deviceKeyManager: DeviceEncryptionKeyManaging
     let updateIdProvider: DeviceSyncUpdateIdProviding
     let dateProvider: any DateProviding
@@ -97,6 +99,7 @@ private extension DeviceTransferClientFactory {
         let facade = dependencies.storageFacade
         let updateApplier = DeviceSyncIncomingUpdateApplier(
             remoteContactResolver: dependencies.remoteContactResolver,
+            noContactStrategy: dependencies.noContactStrategy,
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: facade),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: facade),
             messageRepositoryFactory: SenderOrderChatMessageRepositoryFactory(storageFacade: facade),
@@ -114,6 +117,7 @@ private extension DeviceTransferClientFactory {
             updateApplier: updateApplier,
             coinageStateApplier: dependencies.coinageStateApplier,
             checkpointStore: dependencies.checkpointStore,
+            retryStrategy: dependencies.retryStrategy,
             deviceKeyManager: dependencies.deviceKeyManager,
             filePuller: DeviceTransferFilePuller(
                 scanner: DeviceTransferMissingFileScanner(

@@ -18,6 +18,7 @@ struct DeviceTransferReceiverDependencies {
     let updateApplier: DeviceSyncIncomingUpdateApplier
     let coinageStateApplier: DeviceSyncCoinageStateApplying
     let checkpointStore: DeviceTransferCheckpointStoring
+    let retryStrategy: any DeviceTransferRetryUpdateStrategyProtocol
     let deviceKeyManager: DeviceEncryptionKeyManaging
     let filePuller: DeviceTransferFilePulling
     let claimsDroppedDiagnostic: IssueDiagnostic
@@ -154,7 +155,7 @@ private extension DeviceTransferReceiverSession {
             return
         }
 
-        waitingStates += try await dependencies.updateApplier.apply(update)
+        waitingStates += try await applyUpdate(update)
         applied += update.entities.reduce(0) { $0 + $1.itemCount }
         reportProgress()
         saveCheckpointIfAdvanced(update.timePoint)
@@ -169,7 +170,7 @@ private extension DeviceTransferReceiverSession {
             }
         }
 
-        try await dependencies.updateApplier.apply(update)
+        try await applyUpdate(update)
 
         guard waitingStates.isEmpty else {
             dependencies.logger
@@ -180,12 +181,30 @@ private extension DeviceTransferReceiverSession {
         saveCheckpointIfAdvanced(update.timePoint)
     }
 
+    /// A rethrown failure drops the connection, and the reconnect resends from the checkpoint, which is saved only
+    /// after a successful apply. A checkpoint the strategy gives up on aborts both phones.
+    @discardableResult
+    func applyUpdate(_ update: Chat.DeviceSyncUpdate) async throws -> [Chat.DeviceSyncCoinageMessageStatusUpdate] {
+        do {
+            return try await dependencies.updateApplier.apply(update)
+        } catch let error as DeviceSyncApplyError {
+            guard dependencies.retryStrategy.shouldRetry(failedUpdateAt: storedCheckpoint) else {
+                throw DeviceTransferLocalFailure(underlying: error)
+            }
+            throw error
+        }
+    }
+
+    var storedCheckpoint: UInt64 {
+        dependencies.checkpointStore.checkpoint(for: senderInstallationId) ?? 0
+    }
+
     /// A stamp marks every earlier page as applied, so it only moves forward, and never past a claim still
     /// waiting for its message.
     func saveCheckpointIfAdvanced(_ timePoint: UInt64) {
         guard waitingStates.isEmpty else { return }
 
-        let stored = dependencies.checkpointStore.checkpoint(for: senderInstallationId) ?? 0
+        let stored = storedCheckpoint
         guard timePoint > 0, timePoint >= stored else { return }
 
         dependencies.checkpointStore.save(timePoint, senderInstallationId: senderInstallationId)

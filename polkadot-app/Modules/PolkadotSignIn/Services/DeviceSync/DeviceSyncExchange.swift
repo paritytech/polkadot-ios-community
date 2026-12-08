@@ -250,6 +250,9 @@ private extension DeviceSyncExchange {
     func processSyncUpdate(_ update: Chat.DeviceSyncUpdate) async {
         do {
             try await incomingUpdateApplier.apply(update)
+        } catch let error as DeviceSyncApplyError {
+            peerLogger.error("Failed to apply update id=\(update.id): \(error)")
+            await failSession(.applyFailed(error))
         } catch {
             peerLogger.error("Failed to send ack: \(error)")
             await failSession(.sendFailed(error))

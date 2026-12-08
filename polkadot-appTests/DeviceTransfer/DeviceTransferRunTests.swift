@@ -245,6 +245,47 @@ final class DeviceTransferRunTests {
         #expect(claimsDropped.lastCounters == ["claims": 1])
     }
 
+    @Test("An update that fails to apply gets no ack and keeps the checkpoint; the reconnect resends it")
+    func failedUpdateIsNotAckedAndResumesOnReconnect() async throws {
+        let shared = ReceiverRunState()
+        let unknownPeer = Data(repeating: 0x44, count: 32)
+        let entity = Chat.DeviceSyncEntity.chatsAdded([.contact(accountId: unknownPeer)])
+
+        let first = try await startHandDrivenReceiver(state: shared)
+        try await first.senderSide.sendUpdate(Chat.DeviceSyncUpdate(id: 1, entities: [entity], timePoint: 5_000))
+        await #expect(throws: DeviceSyncApplyError.self) { try await first.receiving.value }
+        #expect(checkpointStore.checkpoint(for: senderInstallationId) == nil)
+
+        let second = try await startHandDrivenReceiver(state: shared)
+        var acks = await second.senderSide.acks.makeAsyncIterator()
+        try await second.senderSide.sendUpdate(Chat.DeviceSyncUpdate(id: 2, entities: [entity], timePoint: 5_000))
+        #expect(try await acks.next() == Chat.DeviceSyncUpdateAck(id: 2))
+        try await second.senderSide.sendTransferControl(.senderCompleted)
+        try await second.receiving.value
+
+        #expect(checkpointStore.checkpoint(for: senderInstallationId) == 5_000)
+    }
+
+    @Test("An update that keeps failing at the same checkpoint aborts the transfer on both phones")
+    func repeatedApplyFailureAbortsBothPhones() async throws {
+        let shared = ReceiverRunState(
+            resolver: MockRemoteContactResolver(result: .failure(MockDeviceSyncError.entityApplicationFailed)),
+            retryStrategy: DeviceTransferRetryUpdateStrategy(limit: 2)
+        )
+        let entity = Chat.DeviceSyncEntity.chatsAdded([.contact(accountId: Data(repeating: 0x45, count: 32))])
+
+        let first = try await startHandDrivenReceiver(state: shared)
+        try await first.senderSide.sendUpdate(Chat.DeviceSyncUpdate(id: 1, entities: [entity], timePoint: 5_000))
+        await #expect(throws: DeviceSyncApplyError.self) { try await first.receiving.value }
+
+        var second = try await startHandDrivenReceiver(state: shared)
+        try await second.senderSide.sendUpdate(Chat.DeviceSyncUpdate(id: 2, entities: [entity], timePoint: 5_000))
+
+        await #expect(throws: DeviceTransferRunError.aborted(.internalError)) { try await second.receiving.value }
+        #expect(try await second.controls.next() == .abort(.internalError))
+        #expect(shared.dataFailed.failureCount == 1)
+    }
+
     @Test("A failure on the receiver's own data ends the transfer on both phones instead of reconnecting")
     func localFailureAbortsBothPhones() async throws {
         let (senderSide, receiverSide) = await LoopbackTransferFlow.makePair()
@@ -270,6 +311,40 @@ final class DeviceTransferRunTests {
 }
 
 private extension DeviceTransferRunTests {
+    /// What a receiver keeps across reconnects: the applier memory, the retry strategy and the data diagnostic.
+    struct ReceiverRunState {
+        var resolver = MockRemoteContactResolver(result: .success(nil))
+        var retryStrategy: any DeviceTransferRetryUpdateStrategyProtocol = DeviceTransferRetryUpdateStrategy()
+        let noContactStrategy = DeviceSyncRetryOnceNoContactStrategy()
+        let dataFailed = RecordingIssueDiagnostic()
+    }
+
+    struct HandDrivenReceiver {
+        let senderSide: LoopbackTransferFlow
+        var controls: AnyAsyncSequence<DeviceTransferControl>.AsyncIterator
+        let receiving: Task<Void, Error>
+    }
+
+    /// Starts a receiver on a fresh loopback pair and plays the sender up to `senderStarted`.
+    func startHandDrivenReceiver(state: ReceiverRunState) async throws -> HandDrivenReceiver {
+        let (senderSide, receiverSide) = await LoopbackTransferFlow.makePair()
+        var controls = await senderSide.transferControls.makeAsyncIterator()
+        let client = makeReceiverClient(
+            flow: receiverSide,
+            requester: makeRequester(flow: receiverSide),
+            dataFailureDiagnostic: state.dataFailed,
+            state: state
+        )
+        let receiving = Task { try await client.run { _ in } }
+
+        _ = try await controls.next()
+        try await senderSide.sendTransferControl(
+            .senderStarted(deviceEncryptionKey: oldDeviceKey.rawRepresentation, totalChanges: 1)
+        )
+
+        return HandDrivenReceiver(senderSide: senderSide, controls: controls, receiving: receiving)
+    }
+
     @discardableResult
     func runTransfer(
         pageSize: Int = DeviceTransferSenderSequencer.defaultMessagePageSize,
@@ -375,7 +450,8 @@ private extension DeviceTransferRunTests {
         flow: LoopbackTransferFlow,
         requester: DeviceSyncFileRequester,
         deviceKeyManager: DeviceEncryptionKeyManaging? = nil,
-        dataFailureDiagnostic: IssueDiagnostic = NoopIssueDiagnostic()
+        dataFailureDiagnostic: IssueDiagnostic = NoopIssueDiagnostic(),
+        state: ReceiverRunState = ReceiverRunState()
     ) -> DeviceTransferReceiverClient {
         let facade = receiver.facade
         let orderAllocator = InMemoryChatMessageOrderAllocator()
@@ -386,7 +462,8 @@ private extension DeviceTransferRunTests {
             logger: MockLogger()
         )
         let updateApplier = DeviceSyncIncomingUpdateApplier(
-            remoteContactResolver: MockRemoteContactResolver(result: .success(nil)),
+            remoteContactResolver: state.resolver,
+            noContactStrategy: state.noContactStrategy,
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: facade),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: facade),
             messageRepositoryFactory: SenderOrderChatMessageRepositoryFactory(
@@ -405,9 +482,9 @@ private extension DeviceTransferRunTests {
             flow: flow,
             contactsStorageService: ContactsLocalStorageService(storageFacade: facade, logger: MockLogger()),
             storageFacade: facade,
+            tldProvider: StubDotNsTldProvider(tld: "dot"),
             peerLogger: MockLogger()
         )
-
         return DeviceTransferReceiverClient(
             flow: flow,
             senderInstallationId: senderInstallationId,
@@ -415,6 +492,7 @@ private extension DeviceTransferRunTests {
                 updateApplier: updateApplier,
                 coinageStateApplier: coinageStateApplier,
                 checkpointStore: checkpointStore,
+                retryStrategy: state.retryStrategy,
                 deviceKeyManager: deviceKeyManager ?? receiverKeyManager,
                 filePuller: DeviceTransferFilePuller(
                     scanner: DeviceTransferMissingFileScanner(
