@@ -17,7 +17,7 @@ enum DeviceSyncContactResolutionError: Error {
 
 final class DeviceSyncIncomingUpdateApplier {
     private let remoteContactResolver: RemoteContactResolving
-    private let unresolvedContacts: DeviceSyncUnresolvedContacts
+    private let noContactStrategy: any DeviceSyncNoContactStrategyProtocol
     private let tldProvider: DotNsTldProviding
     private let contactRepositoryFactory: ChatContactRepositoryMaking
     private let chatRepositoryFactory: ChatRepositoryMaking
@@ -32,7 +32,7 @@ final class DeviceSyncIncomingUpdateApplier {
 
     init(
         remoteContactResolver: RemoteContactResolving,
-        unresolvedContacts: DeviceSyncUnresolvedContacts,
+        noContactStrategy: any DeviceSyncNoContactStrategyProtocol,
         contactRepositoryFactory: ChatContactRepositoryMaking,
         chatRepositoryFactory: ChatRepositoryMaking,
         messageRepositoryFactory: ChatMessageRepositoryMaking,
@@ -47,7 +47,7 @@ final class DeviceSyncIncomingUpdateApplier {
         peerLogger: LoggerProtocol
     ) {
         self.remoteContactResolver = remoteContactResolver
-        self.unresolvedContacts = unresolvedContacts
+        self.noContactStrategy = noContactStrategy
         self.contactRepositoryFactory = contactRepositoryFactory
         self.chatRepositoryFactory = chatRepositoryFactory
         self.messageRepositoryFactory = messageRepositoryFactory
@@ -178,11 +178,11 @@ private extension DeviceSyncIncomingUpdateApplier {
                 guard let remoteContact = try await remoteContactResolver.fetch(
                     by: accountId
                 ) else {
-                    try handleUnresolvedContact(accountId)
+                    try handleMissingContact(accountId)
                     continue
                 }
 
-                unresolvedContacts.forget(accountId)
+                noContactStrategy.didResolve(accountId)
 
                 var contact = try Chat.Contact(
                     remoteContact: remoteContact,
@@ -202,16 +202,15 @@ private extension DeviceSyncIncomingUpdateApplier {
         }
     }
 
-    // A nil result is an empty chain query, possibly a transient node view, so it is retried once.
-    func handleUnresolvedContact(_ accountId: AccountId) throws {
+    func handleMissingContact(_ accountId: AccountId) throws {
         let hex = accountId.toHex()
 
-        guard unresolvedContacts.markUnresolved(accountId) else {
+        if noContactStrategy.shouldRetry(missing: accountId) {
             peerLogger.warning("No on-chain data for synced contact \(hex), failing the update to retry")
             throw DeviceSyncContactResolutionError.unresolved(accountId)
         }
 
-        peerLogger.warning("No on-chain data for synced contact \(hex) again, skipping")
+        peerLogger.warning("No on-chain data for synced contact \(hex), skipping")
         skippedEntityDiagnostic.recordFailure(
             for: "chatsAdded-unresolvable",
             error: nil,

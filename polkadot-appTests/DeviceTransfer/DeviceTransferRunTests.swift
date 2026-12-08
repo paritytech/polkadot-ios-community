@@ -315,7 +315,7 @@ private extension DeviceTransferRunTests {
     struct ReceiverRunState {
         var resolver = MockRemoteContactResolver(result: .success(nil))
         var retryStrategy: any DeviceTransferRetryUpdateStrategyProtocol = DeviceTransferRetryUpdateStrategy()
-        let unresolvedContacts = DeviceSyncUnresolvedContacts()
+        let noContactStrategy = DeviceSyncRetryOnceNoContactStrategy()
         let dataFailed = RecordingIssueDiagnostic()
     }
 
@@ -463,7 +463,7 @@ private extension DeviceTransferRunTests {
         )
         let updateApplier = DeviceSyncIncomingUpdateApplier(
             remoteContactResolver: state.resolver,
-            unresolvedContacts: state.unresolvedContacts,
+            noContactStrategy: state.noContactStrategy,
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: facade),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: facade),
             messageRepositoryFactory: SenderOrderChatMessageRepositoryFactory(

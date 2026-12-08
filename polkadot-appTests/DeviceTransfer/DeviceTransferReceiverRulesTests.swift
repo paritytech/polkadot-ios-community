@@ -74,13 +74,13 @@ struct DeviceTransferReceiverRulesTests {
 
     @Test("A contact the chain returns nothing for fails the update once, then is skipped on the resend")
     func unresolvableContactIsRetriedOnceThenSkipped() async throws {
-        let unresolved = DeviceSyncUnresolvedContacts()
+        let strategy = DeviceSyncRetryOnceNoContactStrategy()
         let flow = MockDevicePeerConnectionFlow(startResult: .success(()))
         let diagnostic = RecordingIssueDiagnostic()
         let applier = try makeUpdateApplier(
             resolver: MockRemoteContactResolver(results: [knownPeer: .success(knownRemoteContact)]),
             flow: flow,
-            unresolvedContacts: unresolved,
+            noContactStrategy: strategy,
             diagnostic: diagnostic
         )
         let update = Chat.DeviceSyncUpdate(
@@ -102,13 +102,13 @@ struct DeviceTransferReceiverRulesTests {
 
     @Test("Messages of a skipped contact are the only ones lost from their page")
     func unresolvableContactLosesOnlyItsOwnMessages() async throws {
-        let unresolved = DeviceSyncUnresolvedContacts()
+        let strategy = DeviceSyncRetryOnceNoContactStrategy()
         let flow = MockDevicePeerConnectionFlow(startResult: .success(()))
         let diagnostic = RecordingIssueDiagnostic()
         let applier = try makeUpdateApplier(
             resolver: MockRemoteContactResolver(results: [knownPeer: .success(knownRemoteContact)]),
             flow: flow,
-            unresolvedContacts: unresolved,
+            noContactStrategy: strategy,
             diagnostic: diagnostic
         )
         try await skipUnknownPeer(with: applier)
@@ -132,17 +132,17 @@ struct DeviceTransferReceiverRulesTests {
 
     @Test("A contact that resolves is forgotten, so a later nil for it is retried again instead of skipped")
     func resolvedContactIsForgotten() async throws {
-        let unresolved = DeviceSyncUnresolvedContacts()
+        let strategy = DeviceSyncRetryOnceNoContactStrategy()
         let flow = MockDevicePeerConnectionFlow(startResult: .success(()))
         let nilResolver = makeUpdateApplier(
             resolver: MockRemoteContactResolver(result: .success(nil)),
             flow: flow,
-            unresolvedContacts: unresolved
+            noContactStrategy: strategy
         )
         let resolving = try makeUpdateApplier(
             resolver: MockRemoteContactResolver(result: .success(knownRemoteContact)),
             flow: flow,
-            unresolvedContacts: unresolved
+            noContactStrategy: strategy
         )
         let added = Chat.DeviceSyncUpdate(
             id: 1,
@@ -249,12 +249,12 @@ private extension DeviceTransferReceiverRulesTests {
         contacts: ContactsLocalStorageServicing? = nil,
         resolver: MockRemoteContactResolver = MockRemoteContactResolver(result: .success(nil)),
         flow: MockDevicePeerConnectionFlow = MockDevicePeerConnectionFlow(startResult: .success(())),
-        unresolvedContacts: DeviceSyncUnresolvedContacts = DeviceSyncUnresolvedContacts(),
+        noContactStrategy: any DeviceSyncNoContactStrategyProtocol = DeviceSyncRetryOnceNoContactStrategy(),
         diagnostic: IssueDiagnostic = NoopIssueDiagnostic()
     ) -> DeviceSyncIncomingUpdateApplier {
         DeviceSyncIncomingUpdateApplier(
             remoteContactResolver: resolver,
-            unresolvedContacts: unresolvedContacts,
+            noContactStrategy: noContactStrategy,
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: world.facade),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: world.facade),
             messageRepositoryFactory: SenderOrderChatMessageRepositoryFactory(

@@ -31,7 +31,7 @@ extension DeviceSyncExchangeTests {
             flow: flow,
             dependencies: .init(
                 remoteContactResolver: remoteContactResolver,
-                unresolvedContacts: DeviceSyncUnresolvedContacts(),
+                noContactStrategy: DeviceSyncRetryOnceNoContactStrategy(),
                 deviceRepositoryFactory: deviceRepositoryFactory,
                 contactRepositoryFactory: contactRepositoryFactory,
                 chatRepositoryFactory: MockChatRepositoryFactory(),

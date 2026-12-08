@@ -5,7 +5,7 @@ struct DeviceTransferClientDependencies {
     let storageFacade: StorageFacadeProtocol
     let collector: DeviceTransferChangesCollecting
     let remoteContactResolver: RemoteContactResolving
-    let unresolvedContacts: DeviceSyncUnresolvedContacts
+    let noContactStrategy: any DeviceSyncNoContactStrategyProtocol
     let chatStateApplier: DeviceSyncChatStateApplying
     let coinageStateApplier: DeviceSyncCoinageStateApplying
     let contactsStorageService: ContactsLocalStorageServicing
@@ -99,7 +99,7 @@ private extension DeviceTransferClientFactory {
         let facade = dependencies.storageFacade
         let updateApplier = DeviceSyncIncomingUpdateApplier(
             remoteContactResolver: dependencies.remoteContactResolver,
-            unresolvedContacts: dependencies.unresolvedContacts,
+            noContactStrategy: dependencies.noContactStrategy,
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: facade),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: facade),
             messageRepositoryFactory: SenderOrderChatMessageRepositoryFactory(storageFacade: facade),

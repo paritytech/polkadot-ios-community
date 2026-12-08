@@ -76,9 +76,10 @@ DeviceSyncPeerEngineContext
     session fails with `applyFailed` and is replaced after backoff; transfer: the receiver rethrows and the context
     reconnects; `DeviceTransferRetryUpdateStrategy` gives up after three failures at the same checkpoint, which aborts
     both phones). A contact the chain
-    returns nothing for is retried once: the first nil fails the update, a second nil for the same id skips that
-    contact, and messages whose chat is therefore absent are skipped per chat; both skips are counted by the
-    entity-skipped diagnostic. The memory of nil ids lives above the connection (per sync service, per transfer run).
+    returns nothing for is decided by `DeviceSyncNoContactStrategyProtocol`: the default retries once (the first nil
+    fails the update, a second nil for the same id skips that contact), and messages whose chat is therefore absent are
+    skipped per chat; both skips are counted by the entity-skipped diagnostic. The strategy lives above the connection
+    (per sync service, per transfer run).
 19. **Request messages travel inside the request entities** — request content never travels on the messages channel;
     `incomingRequestsAdded` and `outgoingRequestsAdded` carry the request's `content` and sender `order`, both
     directions, and the receiver builds the chat message from them once the peer's chat exists, inheriting the order

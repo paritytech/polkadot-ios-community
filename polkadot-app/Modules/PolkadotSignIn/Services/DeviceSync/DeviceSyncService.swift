@@ -72,7 +72,7 @@ actor DeviceSyncService {
         self.logger = logger
         exchangeDependencies = DeviceSyncExchangeDependencies(
             remoteContactResolver: remoteContactResolver,
-            unresolvedContacts: DeviceSyncUnresolvedContacts(),
+            noContactStrategy: DeviceSyncRetryOnceNoContactStrategy(),
             deviceRepositoryFactory: storageDependencies.deviceRepositoryFactory,
             contactRepositoryFactory: storageDependencies.contactRepositoryFactory,
             chatRepositoryFactory: storageDependencies.chatRepositoryFactory,
