@@ -255,6 +255,101 @@ struct DeviceSyncChatStateTests {
         #expect(row?.changedAt == 20)
     }
 
+    @Test("The peer's seen mark lands on the new phone at that phone's own order", arguments: [false, true])
+    func peerSeenMarkReachesTheNewPhone(inheritsOrder: Bool) async throws {
+        try await insertContactAndChat(in: sender)
+        try await insertContactAndChat(in: receiver)
+        let first = try await insertTextMessage("a", timestamp: 1_000, status: .outgoing(.sent), in: sender)
+        let seen = try await insertTextMessage("b", timestamp: 2_000, status: .outgoing(.sent), in: sender)
+        try await markPeerSeen(seen, in: sender)
+        let allocator = inheritsOrder ? InMemoryChatMessageOrderAllocator() : nil
+        try await applySyncedMessages(wire([first, seen]), orderAllocator: allocator)
+
+        try await transfer(after: nil, orderAllocator: allocator)
+
+        let receiverOrder = try #require(await storedMessage("b", in: receiver)).order
+        #expect(receiverOrder > 0)
+        if inheritsOrder {
+            #expect(receiverOrder == seen.order)
+        }
+        #expect(try await seenState(in: receiver).peerSeenOrder == Int64(receiverOrder))
+    }
+
+    @Test("Our sent-receipt mark lands on the new phone, so it won't acknowledge those messages again")
+    func sentSeenMarkReachesTheNewPhone() async throws {
+        try await insertContactAndChat(in: sender)
+        try await insertContactAndChat(in: receiver)
+        let first = try await insertTextMessage("in1", timestamp: 1_000, in: sender)
+        let acknowledged = try await insertTextMessage("in2", timestamp: 2_000, in: sender)
+        try await recordSentSeen(acknowledged, in: sender)
+        try await applySyncedMessages(wire([first, acknowledged]))
+
+        try await transfer(after: nil)
+
+        let receiverOrder = try #require(await storedMessage("in2", in: receiver)).order
+        let state = try await seenState(in: receiver)
+        #expect(state.lastSentSeenOrder == Int64(receiverOrder))
+        #expect(state.lastSentSeenTimestamp == 2_000)
+    }
+
+    @Test("A mark for a message the new phone lacks falls back to the newest posted message before it")
+    func missingMessageFallsBackByTimestamp() async throws {
+        try await insertContactAndChat(in: sender)
+        try await insertContactAndChat(in: receiver)
+        let first = try await insertTextMessage("a", timestamp: 1_000, status: .outgoing(.sent), in: sender)
+        let second = try await insertTextMessage("b", timestamp: 2_000, status: .outgoing(.sent), in: sender)
+        let missing = try await insertTextMessage("c", timestamp: 3_000, status: .outgoing(.sent), in: sender)
+        try await markPeerSeen(missing, in: sender)
+        try await applySyncedMessages(wire([first, second]))
+
+        try await transfer(after: nil)
+
+        let receiverOrder = try #require(await storedMessage("b", in: receiver)).order
+        #expect(try await seenState(in: receiver).peerSeenOrder == Int64(receiverOrder))
+    }
+
+    @Test("Applied seen state isn't sent back and an older mark never moves it backwards")
+    func seenStateIsNotEchoedAndMovesOnlyForward() async throws {
+        try await insertContactAndChat(in: sender)
+        try await insertContactAndChat(in: receiver)
+        let first = try await insertTextMessage("a", timestamp: 1_000, status: .outgoing(.sent), in: sender)
+        let seen = try await insertTextMessage("b", timestamp: 2_000, status: .outgoing(.sent), in: sender)
+        try await markPeerSeen(seen, in: sender)
+        try await applySyncedMessages(wire([first, seen]))
+        let checkpoint = Date()
+        try await transfer(after: nil)
+        let transferred = try await seenState(in: receiver).peerSeenOrder
+
+        let echoed = try await DeviceSyncChatStateCollector(databaseService: receiver.databaseService)
+            .collectSeenStates(after: checkpoint)
+        try await makeApplier().applySeenStates([Chat.DeviceSyncChatSeenState(
+            chatId: .contact(accountId: peer),
+            peerSeen: Chat.DeviceSyncSeenMark(messageId: "a", timestamp: 1_000),
+            sentSeen: nil
+        )])
+
+        #expect(echoed.isEmpty)
+        #expect(try await seenState(in: receiver).peerSeenOrder == transferred)
+    }
+
+    @Test("A live receipt after the checkpoint makes the chat's seen state travel incrementally")
+    func seenStateTravelsIncrementally() async throws {
+        try await insertContactAndChat(in: sender)
+        let seen = try await insertTextMessage("a", timestamp: 1_000, status: .outgoing(.sent), in: sender)
+        let collector = DeviceSyncChatStateCollector(databaseService: sender.databaseService)
+        let checkpoint = Date()
+
+        #expect(try await collector.collectSeenStates(after: checkpoint).isEmpty)
+        try await markPeerSeen(seen, in: sender)
+
+        let collected = try await collector.collectSeenStates(after: checkpoint)
+        #expect(collected == [.chatsSeenStateUpdated([Chat.DeviceSyncChatSeenState(
+            chatId: .contact(accountId: peer),
+            peerSeen: Chat.DeviceSyncSeenMark(messageId: "a", timestamp: 1_000),
+            sentSeen: nil
+        )])])
+    }
+
     @Test("A peer's acceptance applied from sync accepts the request and isn't sent back")
     func syncedAcceptanceIsNotEchoed() async throws {
         let message = Chat.RequestMessage(
@@ -330,8 +425,8 @@ private extension DeviceSyncChatStateTests {
     }
 
     func transfer(after cutoff: Date?, orderAllocator: (any ChatMessageOrderAllocating)? = nil) async throws {
-        let entities = try await DeviceSyncChatStateCollector(databaseService: sender.databaseService)
-            .collect(after: cutoff)
+        let collector = DeviceSyncChatStateCollector(databaseService: sender.databaseService)
+        let entities = try await collector.collect(after: cutoff) + collector.collectSeenStates(after: cutoff)
         let applier = makeApplier(orderAllocator: orderAllocator)
 
         for sentEntity in entities {
@@ -344,20 +439,27 @@ private extension DeviceSyncChatStateTests {
             case let .outgoingRequestsAdded(requests): try await applier.applyOutgoingRequests(requests)
             case let .outgoingRequestsStatusUpdated(updates): try await applier.applyOutgoingStatusUpdates(updates)
             case let .contactDevicesChanged(changes): try await applier.applyContactDeviceChanges(changes)
+            case let .chatsSeenStateUpdated(states): try await applier.applySeenStates(states)
             default: Issue.record("Unexpected entity \(entity.logLabel)")
             }
         }
     }
 
-    func applySyncedMessages(_ messages: [Chat.DeviceSyncWireMessage]) async throws {
+    func applySyncedMessages(
+        _ messages: [Chat.DeviceSyncWireMessage],
+        orderAllocator: (any ChatMessageOrderAllocating)? = nil
+    ) async throws {
+        let messageRepositoryFactory: ChatMessageRepositoryMaking = orderAllocator.map {
+            SenderOrderChatMessageRepositoryFactory(storageFacade: receiver, orderAllocator: $0)
+        } ?? ChatMessageRepositoryFactory(storageFacade: receiver)
         let applier = DeviceSyncIncomingUpdateApplier(
             remoteContactResolver: MockRemoteContactResolver(result: .success(remoteContact)),
             noContactStrategy: DeviceSyncRetryOnceNoContactStrategy(),
             contactRepositoryFactory: ChatContactRepositoryFactory(storageFacade: receiver),
             chatRepositoryFactory: ChatRepositoryFactory(storageFacade: receiver),
-            messageRepositoryFactory: ChatMessageRepositoryFactory(storageFacade: receiver),
+            messageRepositoryFactory: messageRepositoryFactory,
             removedChatRepositoryFactory: RemovedChatRepositoryFactory(storageFacade: receiver),
-            chatStateApplier: makeApplier(),
+            chatStateApplier: makeApplier(orderAllocator: orderAllocator),
             coinageStateApplier: EmptyCoinageStateApplier(),
             flow: MockDevicePeerConnectionFlow(startResult: .success(())),
             contactsStorageService: ContactsLocalStorageService(storageFacade: receiver, logger: MockLogger()),
@@ -448,13 +550,19 @@ private extension DeviceSyncChatStateTests {
         }
     }
 
-    func insertTextMessage(_ messageId: String, timestamp: UInt64, in facade: UserDataStorageTestFacade) async throws {
+    @discardableResult
+    func insertTextMessage(
+        _ messageId: String,
+        timestamp: UInt64,
+        status: Chat.LocalMessage.Status = .incoming(.seen),
+        in facade: UserDataStorageTestFacade
+    ) async throws -> Chat.LocalMessage {
         let message = Chat.LocalMessage(
             messageId: messageId,
             chatId: .person(peer),
-            origin: .contact(peer),
+            origin: status.isOutgoing ? .user : .contact(peer),
             creationSource: .localDevice,
-            status: .incoming(.seen),
+            status: status,
             timestamp: timestamp,
             content: .text(messageId),
             reactions: [],
@@ -465,6 +573,49 @@ private extension DeviceSyncChatStateTests {
         try await facade.createRepository(mapper: AnyCoreDataMapper(mapper))
             .saveOperation({ [message] }, { [] })
             .asyncExecute()
+
+        return try #require(await storedMessage(messageId, in: facade))
+    }
+
+    func insertContactAndChat(in facade: UserDataStorageTestFacade) async throws {
+        try await insertContact(in: facade)
+        try await insertChat(in: facade)
+    }
+
+    func wire(_ messages: [Chat.LocalMessage]) throws -> [Chat.DeviceSyncWireMessage] {
+        try messages.map { try #require(Chat.DeviceSyncWireMessage(from: $0)) }
+    }
+
+    func markPeerSeen(_ message: Chat.LocalMessage, in facade: UserDataStorageTestFacade) async throws {
+        try await SeenReceiptProcessor(storageFacade: facade, logger: MockLogger()).apply(
+            [ChatRemoteMessageContent.SeenContent(messageId: message.messageId, timestamp: message.timestamp)],
+            from: peer
+        )
+    }
+
+    func recordSentSeen(_ message: Chat.LocalMessage, in facade: UserDataStorageTestFacade) async throws {
+        try await SeenReceiptDeliveryRecorder(storageFacade: facade).recordDelivered(
+            [ChatRemoteMessageContent.SeenContent(messageId: message.messageId, timestamp: message.timestamp)],
+            to: peer
+        )
+    }
+
+    struct SeenState: Equatable {
+        let peerSeenOrder: Int64
+        let lastSentSeenOrder: Int64
+        let lastSentSeenTimestamp: Int64
+    }
+
+    func seenState(in facade: UserDataStorageTestFacade) async throws -> SeenState {
+        try await facade.databaseService.performRead { [peer] context in
+            let stored: CDChat? = try context.first(for: .chat(for: Chat.Id.person(peer).rawRepresentation))
+            let chat = try #require(stored)
+            return SeenState(
+                peerSeenOrder: chat.peerSeenOrder,
+                lastSentSeenOrder: chat.lastSentSeenOrder,
+                lastSentSeenTimestamp: chat.lastSentSeenTimestamp
+            )
+        }
     }
 
     func storedMessage(_ messageId: String, in facade: UserDataStorageTestFacade) async throws -> Chat.LocalMessage? {

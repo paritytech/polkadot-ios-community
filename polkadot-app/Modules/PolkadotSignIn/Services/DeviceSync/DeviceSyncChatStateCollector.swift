@@ -12,14 +12,13 @@ protocol DeviceSyncChatStateCollecting {
     func collect(after cutoff: Date?) async throws -> [Chat.DeviceSyncEntity]
     /// Rows `collect` reads; a row it can't map isn't sent, so this can be slightly higher.
     func count(after cutoff: Date?) async throws -> Int
+    /// Per-chat seen marks, sent after the messages of the same update so the receiver can resolve them.
+    func collectSeenStates(after cutoff: Date?) async throws -> [Chat.DeviceSyncEntity]
+    func countSeenStates(after cutoff: Date?) async throws -> Int
 }
 
 struct DeviceSyncChatStateCollector {
-    private let databaseService: CoreDataServiceProtocol
-
-    init(databaseService: CoreDataServiceProtocol) {
-        self.databaseService = databaseService
-    }
+    let databaseService: CoreDataServiceProtocol
 }
 
 extension DeviceSyncChatStateCollector: DeviceSyncChatStateCollecting {
@@ -209,7 +208,9 @@ private extension DeviceSyncChatStateCollector {
     static func modified(after date: Date) -> NSPredicate {
         NSPredicate(format: "modifiedAt > %@", date as NSDate)
     }
+}
 
+extension DeviceSyncChatStateCollector {
     static func fetch<Entity: NSManagedObject>(
         _ type: Entity.Type,
         matching predicate: NSPredicate,

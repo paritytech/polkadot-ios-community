@@ -88,6 +88,11 @@ DeviceSyncPeerEngineContext
     departure and the chat's `acceptedAt` from the chat's stored departure and acceptance rows, for every source
     (inbox, extension, sync, transfer). Sync appliers only route acceptance to the request mappers with their synced
     options; nothing in `PolkadotSignIn/Services/DeviceSync` derives contact state itself.
+21. **Seen state travels as message marks** — `chatsSeenStateUpdated` carries the peer's seen mark and our sent-receipt
+    mark as message id plus timestamp, placed after the messages of its update (sync) or in the round's trailing phase
+    (transfer); the receiver resolves them with the live receipt rule in `NSManagedObjectContext+SeenReceipt` (exact id,
+    else newest candidate at or before the timestamp) and never moves a mark backwards. The incremental stamp is the
+    contact's `modifiedAt`, written only by the live receipt paths; the applier stamps nothing.
 
 ## Connection Flow
 

@@ -150,6 +150,8 @@ private extension DeviceSyncIncomingUpdateApplier {
             try await chatStateApplier.applyOutgoingStatusUpdates(updates)
         case let .contactDevicesChanged(changes):
             try await chatStateApplier.applyContactDeviceChanges(changes)
+        case let .chatsSeenStateUpdated(states):
+            try await chatStateApplier.applySeenStates(states)
         default:
             break
         }

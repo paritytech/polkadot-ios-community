@@ -47,6 +47,7 @@ struct DeviceSyncOutgoingChangesCollector {
         let removedChatChanges = try await collectRemovedChatChanges(after: cutoff)
         let chatStateChanges = try await chatStateCollector.collect(after: cutoff)
         let messageChanges = try await collectMessageChanges(since: checkpoint)
+        let seenStateChanges = try await chatStateCollector.collectSeenStates(after: cutoff)
         let coinageStateChanges = try await coinageStateCollector.collect(after: cutoff)
 
         entities.append(contentsOf: deviceChanges)
@@ -54,6 +55,7 @@ struct DeviceSyncOutgoingChangesCollector {
         entities.append(contentsOf: removedChatChanges)
         entities.append(contentsOf: chatStateChanges)
         entities.append(contentsOf: messageChanges)
+        entities.append(contentsOf: seenStateChanges)
         entities.append(contentsOf: coinageStateChanges)
 
         return DeviceSyncCollectedChanges(
@@ -80,9 +82,10 @@ struct DeviceTransferMessagePage {
 
 protocol DeviceTransferChangesCollecting {
     func collectChatStateEntities(since checkpoint: UInt64?) async throws -> [Chat.DeviceSyncEntity]
-    func collectCoinageStateEntities(since checkpoint: UInt64?) async throws -> [Chat.DeviceSyncEntity]
+    /// Seen marks and coinage state: both resolve against messages, so they follow the round's pages.
+    func collectTrailingStateEntities(since checkpoint: UInt64?) async throws -> [Chat.DeviceSyncEntity]
     func countChatStateItems(since checkpoint: UInt64?) async throws -> Int
-    func countCoinageStateItems(since checkpoint: UInt64?) async throws -> Int
+    func countTrailingStateItems(since checkpoint: UInt64?) async throws -> Int
 
     /// `modifiedUpTo` is compared with `modifiedAt`, or with `timestamp` for legacy rows that have none.
     func collectMessagePage(
@@ -104,8 +107,11 @@ extension DeviceSyncOutgoingChangesCollector: DeviceTransferChangesCollecting {
             + chatStateCollector.collect(after: cutoff)
     }
 
-    func collectCoinageStateEntities(since checkpoint: UInt64?) async throws -> [Chat.DeviceSyncEntity] {
-        try await coinageStateCollector.collect(after: checkpoint.map { Date.fromChatTimestamp($0) })
+    func collectTrailingStateEntities(since checkpoint: UInt64?) async throws -> [Chat.DeviceSyncEntity] {
+        let cutoff = checkpoint.map { Date.fromChatTimestamp($0) }
+
+        return try await chatStateCollector.collectSeenStates(after: cutoff) + coinageStateCollector
+            .collect(after: cutoff)
     }
 
     func countChatStateItems(since checkpoint: UInt64?) async throws -> Int {
@@ -123,8 +129,10 @@ extension DeviceSyncOutgoingChangesCollector: DeviceTransferChangesCollecting {
         return try await contacts + removedChats + chatStateCollector.count(after: cutoff)
     }
 
-    func countCoinageStateItems(since checkpoint: UInt64?) async throws -> Int {
-        try await coinageStateCollector.count(after: checkpoint.map { Date.fromChatTimestamp($0) })
+    func countTrailingStateItems(since checkpoint: UInt64?) async throws -> Int {
+        let cutoff = checkpoint.map { Date.fromChatTimestamp($0) }
+
+        return try await chatStateCollector.countSeenStates(after: cutoff) + coinageStateCollector.count(after: cutoff)
     }
 
     func collectMessagePage(

@@ -200,6 +200,28 @@ final class DeviceTransferRunTests {
         #expect(sentTokens.filter { $0 == newPhoneToken }.count == 1)
     }
 
+    @Test("What the peer has seen is shown as seen on the new phone")
+    func peerSeenStateIsTransferred() async throws {
+        let peer = try #require(sender.chatManager.chatId.accountId)
+        let seen = try await sender.chatManager.sendMessage(.text("seen"), status: .outgoing(.sent))
+        try await sender.chatManager.sendMessage(.text("unseen"), status: .outgoing(.sent))
+        try await SeenReceiptProcessor(storageFacade: sender.facade, logger: MockLogger()).apply(
+            [ChatRemoteMessageContent.SeenContent(messageId: seen.messageId, timestamp: seen.timestamp)],
+            from: peer
+        )
+
+        try await runTransfer()
+
+        let chats = try await ChatRepositoryFactory(storageFacade: receiver.facade)
+            .createRepository(forFilter: nil)
+            .fetchAllOperation(with: RepositoryFetchOptions())
+            .asyncExecute()
+        let receiverOrder = try #require(await storedOrders(in: receiver)[seen.messageId])
+        let chat = try #require(chats.first)
+        #expect(chat.peerSeenOrder == receiverOrder)
+        #expect(chat.peerSeenOrder > 0)
+    }
+
     @Test("A contact's device reaches the new phone even when no chat message carries it")
     func deviceWithoutMessageIsTransferred() async throws {
         let contact = try #require(sender.chatManager.peer.contact)
