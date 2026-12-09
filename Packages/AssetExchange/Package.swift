@@ -20,30 +20,14 @@ let package = Package(
         .package(
             url: "https://github.com/novasamatech/extrinsic-service-ios",
             from: "1.11.0"
-        ),
-        .package(
-            url: "https://github.com/novasamatech/hydra-math-swift",
-            exact: "0.4.1"
-        ),
-        .package(path: "../ChainStore"),
-        .package(path: "../CommonService"),
-        .package(path: "../SubstrateOperation"),
-        .package(path: "../XcmDefinition")
+        )
     ],
     targets: [
         .target(
             name: "AssetExchange",
             dependencies: [
                 .product(name: "SubstrateSdk", package: "substrate-sdk-ios"),
-                .product(name: "SubstrateStorageSubscription", package: "substrate-sdk-ios"),
-                .product(name: "SubstrateStorageQuery", package: "substrate-sdk-ios"),
-                .product(name: "SubstrateStateCall", package: "substrate-sdk-ios"),
-                .product(name: "ExtrinsicService", package: "extrinsic-service-ios"),
-                .product(name: "HydraMathApi", package: "hydra-math-swift"),
-                .product(name: "ChainStore", package: "ChainStore"),
-                .product(name: "CommonService", package: "CommonService"),
-                .product(name: "SubstrateOperation", package: "SubstrateOperation"),
-                .product(name: "XcmDefinition", package: "XcmDefinition")
+                .product(name: "ExtrinsicService", package: "extrinsic-service-ios")
             ]
         )
     ]

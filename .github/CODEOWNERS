@@ -38,7 +38,6 @@
 /Packages/SubstrateSdkExt @sergkononenko @veljkovranic
 /Packages/UIDependencies @sergkononenko @veljkovranic
 /Packages/XcmDefinition @ERussel @veljkovranic
-/Packages/XcmTransfer @ERussel @veljkovranic
 
 /polkadot-app/AppConfig @ERussel @sergkononenko @veljkovranic
 /polkadot-app/Common @ERussel @sergkononenko @veljkovranic
@@ -52,9 +51,6 @@
 /polkadot-app/Modules/ClaimUsername @sergkononenko @veljkovranic
 /polkadot-app/Modules/Coinage @sergkononenko @veljkovranic
 /polkadot-app/Modules/ContactsList @sergkononenko @veljkovranic
-/polkadot-app/Modules/Deposit @sergkononenko @ERussel @veljkovranic
-/polkadot-app/Modules/FiatOnRamp @sergkononenko @veljkovranic
-/polkadot-app/Modules/FiatOnRampProvider @sergkononenko @veljkovranic
 /polkadot-app/Modules/IdentityDetails @sergkononenko @ERussel @veljkovranic
 /polkadot-app/Modules/IncomingChatRequest @ERussel @veljkovranic
 /polkadot-app/Modules/LocalAuth @sergkononenko @ERussel @veljkovranic
@@ -65,7 +61,6 @@
 /polkadot-app/Modules/Root @ERussel @sergkononenko @veljkovranic
 /polkadot-app/Modules/SearchAccount @sergkononenko @veljkovranic
 /polkadot-app/Modules/SearchContact @sergkononenko @veljkovranic
-/polkadot-app/Modules/SelectToken @sergkononenko @veljkovranic
 /polkadot-app/Modules/Settings @sergkononenko @veljkovranic
 /polkadot-app/Modules/SPA @ERussel @veljkovranic
 /polkadot-app/Modules/SPAMoreActions @ERussel @veljkovranic

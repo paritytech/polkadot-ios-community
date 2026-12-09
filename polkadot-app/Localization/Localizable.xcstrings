@@ -1,92 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ ≈ %@" : {
-      "comment" : "A value showing the exchange rate between two currencies. The first argument is the first currency code. The second argument is the second currency code.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ ≈ %2$@"
-          }
-        }
-      }
-    },
-    "payments.setup.notice.dismiss" : {
-      "comment" : "Accessibility label of the close button on the payments setup notice",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dismiss"
-          }
-        }
-      }
-    },
-    "payments.setup.notice.message" : {
-      "comment" : "Notice at the top of the app while a payment waits for the installation's on-chain backup to complete",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We're still setting up payments. You can keep using them, but they'll take longer to settle until setup is finished."
-          }
-        }
-      }
-    },
-    "settings.cell.payments.backup" : {
-      "comment" : "Settings row showing the installation's on-chain backup status",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Payments Backup"
-          }
-        }
-      }
-    },
-    "settings.payments.backup.status.completed" : {
-      "comment" : "Payments backup status once the registration is final",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completed"
-          }
-        }
-      }
-    },
-    "settings.payments.backup.status.delayed" : {
-      "comment" : "Payments backup status when the registration did not land in the expected time",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delayed"
-          }
-        }
-      }
-    },
-    "settings.payments.backup.status.registering" : {
-      "comment" : "Payments backup status while the registration is being submitted",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Progress"
-          }
-        }
-      }
-    },
-    "≈ %@" : {
-      "comment" : "A label displaying the fee amount."
-    },
     "account.create.option.manual" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2650,6 +2564,30 @@
         }
       }
     },
+    "payments.setup.notice.dismiss" : {
+      "comment" : "Accessibility label of the close button on the payments setup notice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
+    "payments.setup.notice.message" : {
+      "comment" : "Notice at the top of the app while a payment waits for the installation's on-chain backup to complete",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We're still setting up payments. You can keep using them, but they'll take longer to settle until setup is finished."
+          }
+        }
+      }
+    },
     "polkadot.host.message.too.big.error" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3201,6 +3139,18 @@
         }
       }
     },
+    "settings.cell.payments.backup" : {
+      "comment" : "Settings row showing the installation's on-chain backup status",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payments Backup"
+          }
+        }
+      }
+    },
     "settings.cell.privacy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3252,6 +3202,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
+          }
+        }
+      }
+    },
+    "settings.payments.backup.status.completed" : {
+      "comment" : "Payments backup status once the registration is final",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        }
+      }
+    },
+    "settings.payments.backup.status.delayed" : {
+      "comment" : "Payments backup status when the registration did not land in the expected time",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delayed"
+          }
+        }
+      }
+    },
+    "settings.payments.backup.status.registering" : {
+      "comment" : "Payments backup status while the registration is being submitted",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Progress"
           }
         }
       }

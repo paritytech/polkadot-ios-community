@@ -21,9 +21,7 @@ let package = Package(
             url: "https://github.com/novasamatech/extrinsic-service-ios",
             from: "1.11.0"
         ),
-        .package(path: "../CommonService"),
-        .package(path: "../XcmDefinition"),
-        .package(path: "../AssetExchange")
+        .package(path: "../XcmDefinition")
     ],
     targets: [
         .target(
@@ -31,9 +29,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SubstrateSdk", package: "substrate-sdk-ios"),
                 .product(name: "ExtrinsicService", package: "extrinsic-service-ios"),
-                .product(name: "XcmDefinition", package: "XcmDefinition"),
-                .product(name: "CommonService", package: "CommonService"),
-                .product(name: "AssetExchange", package: "AssetExchange")
+                .product(name: "XcmDefinition", package: "XcmDefinition")
             ]
         )
     ]

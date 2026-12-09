@@ -12,7 +12,6 @@
 		0C0DFC2F2F90983800D9D574 /* Individuality in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0DFC2E2F90983800D9D574 /* Individuality */; };
 		0C148EEE2EAA61B9002497EC /* AssetExchange in Frameworks */ = {isa = PBXBuildFile; productRef = 0C148EED2EAA61B9002497EC /* AssetExchange */; };
 		0C148EF02EAA61DC002497EC /* HydrationSdk in Frameworks */ = {isa = PBXBuildFile; productRef = 0C148EEF2EAA61DC002497EC /* HydrationSdk */; };
-		0C148EF22EAA61E2002497EC /* XcmTransfer in Frameworks */ = {isa = PBXBuildFile; productRef = 0C148EF12EAA61E2002497EC /* XcmTransfer */; };
 		0C148EF42EAA61E8002497EC /* XcmDefinition in Frameworks */ = {isa = PBXBuildFile; productRef = 0C148EF32EAA61E8002497EC /* XcmDefinition */; };
 		0C2A9D532F868F4F00E753AE /* SubstrateSdkExt in Frameworks */ = {isa = PBXBuildFile; productRef = 0C2A9D522F868F4F00E753AE /* SubstrateSdkExt */; };
 		0C2A9D552F868F7400E753AE /* SubstrateSdkExt in Frameworks */ = {isa = PBXBuildFile; productRef = 0C2A9D542F868F7400E753AE /* SubstrateSdkExt */; };
@@ -356,7 +355,6 @@
 				EA11ACCE000000000000B001 /* ExternalAccessibility in Frameworks */,
 				0C62514C2F50808100A92259 /* HandoffService in Frameworks */,
 				A526CB302EBBA06D00D2987B /* PolkadotUI in Frameworks */,
-				0C148EF22EAA61E2002497EC /* XcmTransfer in Frameworks */,
 				A5B2502E2F47481900E46E09 /* KeyDerivation in Frameworks */,
 				B10000022F7C000000000AAA /* Products in Frameworks */,
 				B10000042F7C000000000BBB /* BulletinChain in Frameworks */,
@@ -497,7 +495,6 @@
 				A5B437002E96B82E00CFF21D /* MessageExchangeKit */,
 				0C148EED2EAA61B9002497EC /* AssetExchange */,
 				0C148EEF2EAA61DC002497EC /* HydrationSdk */,
-				0C148EF12EAA61E2002497EC /* XcmTransfer */,
 				0C148EF32EAA61E8002497EC /* XcmDefinition */,
 				0CA3EA872EAA711100C43F10 /* AssetHubSdk */,
 				A526CB2F2EBBA06D00D2987B /* PolkadotUI */,
@@ -1806,10 +1803,6 @@
 		0C148EEF2EAA61DC002497EC /* HydrationSdk */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = HydrationSdk;
-		};
-		0C148EF12EAA61E2002497EC /* XcmTransfer */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = XcmTransfer;
 		};
 		0C148EF32EAA61E8002497EC /* XcmDefinition */ = {
 			isa = XCSwiftPackageProductDependency;

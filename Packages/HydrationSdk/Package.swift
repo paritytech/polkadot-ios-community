@@ -21,8 +21,13 @@ let package = Package(
             url: "https://github.com/attaswift/BigInt",
             from: "5.5.1"
         ),
+        .package(
+            url: "https://github.com/novasamatech/extrinsic-service-ios",
+            from: "1.11.0"
+        ),
         .package(path: "../ChainStore"),
-        .package(path: "../AssetExchange")
+        .package(path: "../CommonService"),
+        .package(path: "../SubstrateOperation")
     ],
     targets: [
         .target(
@@ -30,8 +35,12 @@ let package = Package(
             dependencies: [
                 .product(name: "BigInt", package: "BigInt"),
                 .product(name: "SubstrateSdk", package: "substrate-sdk-ios"),
+                .product(name: "SubstrateStorageSubscription", package: "substrate-sdk-ios"),
+                .product(name: "SubstrateStateCall", package: "substrate-sdk-ios"),
+                .product(name: "ExtrinsicService", package: "extrinsic-service-ios"),
                 .product(name: "ChainStore", package: "ChainStore"),
-                .product(name: "AssetExchange", package: "AssetExchange")
+                .product(name: "CommonService", package: "CommonService"),
+                .product(name: "SubstrateOperation", package: "SubstrateOperation")
             ]
         )
     ]
