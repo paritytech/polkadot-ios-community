@@ -70,14 +70,6 @@ final class FirebaseApplicationService: RemoteConfigManaging {
         asyncWaitForRemoteConfigValues(for: .chains)
     }
 
-    func asyncWaitXcmTransfers<T: Decodable>() -> CompoundOperationWrapper<T> {
-        asyncWaitForRemoteConfigValues(for: .xcmTransfers)
-    }
-
-    func asyncWaitXcmGeneralConfig<T: Decodable>() -> CompoundOperationWrapper<T> {
-        asyncWaitForRemoteConfigValues(for: .generalXcmConfig)
-    }
-
     func asyncWaitW3sMerchants<T: Decodable>() -> CompoundOperationWrapper<T> {
         asyncWaitForRemoteConfigValues(for: .w3sMerchants)
     }
@@ -271,8 +263,6 @@ private extension FirebaseApplicationService {
 private extension String {
     static let latestAppVersion = "latest_ios_version"
     static let chains = "chains_v2"
-    static let xcmTransfers = "cross_chain_transfers"
-    static let generalXcmConfig = "xcm_general_config"
     static let w3sMerchants = "w3s_merchants"
     static let txExtensionVersions = "transaction_extension_versions"
     static let identityBackendUrl = "identity_backend_url"

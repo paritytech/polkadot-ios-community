@@ -9,10 +9,5 @@ enum WalletDerivationPath {
         ProductDerivationPath.builtInAccount(BuiltInProduct.personhood(for: tld), index: 0)
     }
 
-    /// Deposit account `//product//fund.dot/{index_bytes(0)}`.
-    static func deposit(for tld: String) -> String {
-        ProductDerivationPath.builtInAccount(BuiltInProduct.fund(for: tld), index: 0)
-    }
-
     static var bulletInForChat: String { "//allowance//bulletin//chat" }
 }
