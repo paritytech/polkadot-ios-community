@@ -14,10 +14,8 @@ enum AppConfig {
     enum Assets {
         #if UNSTABLE
             static let mainAsset: ChainAssetId = SupportedAssets.dDollar
-            static let fiatOnrampFundedAsset: ChainAssetId = SupportedAssets.usdt
         #else
             static let mainAsset: ChainAssetId = SupportedAssets.pusdPPL
-            static let fiatOnrampFundedAsset: ChainAssetId = SupportedAssets.pusdAH
         #endif
 
         static let pgasAsset: ChainAssetId = SupportedAssets.pgasAH
@@ -27,20 +25,8 @@ enum AppConfig {
         }
 
         #if UNSTABLE
-            static let fundingAssets: [ChainAssetId] = [
-                SupportedAssets.pas,
-                SupportedAssets.usdt,
-                SupportedAssets.usdc
-            ]
-            static let fundedAsset = SupportedAssets.dDollar
             static let dimAsset = SupportedAssets.dotUnstablePPL
         #else
-            static let fundingAssets: [ChainAssetId] = [
-                SupportedAssets.pas,
-                SupportedAssets.usdt,
-                SupportedAssets.usdc
-            ]
-            static let fundedAsset = SupportedAssets.pusdPPL
             static let dimAsset = SupportedAssets.pasPPL
         #endif
     }
@@ -76,26 +62,6 @@ enum AppConfig {
             #endif
         }
 
-        static var fundingChain: ChainModel.Id {
-            #if UNSTABLE
-                KnownChainId.previewAH
-            #elseif NIGHTLY || SAFETYNET
-                KnownChainId.paseoAH
-            #else
-                KnownChainId.releaseAH
-            #endif
-        }
-
-        static var swappingChain: ChainModel.Id {
-            #if UNSTABLE
-                KnownChainId.previewAH
-            #elseif NIGHTLY || SAFETYNET
-                KnownChainId.paseoAH
-            #else
-                KnownChainId.releaseAH
-            #endif
-        }
-
         static var assethubChain: ChainModel.Id {
             #if UNSTABLE
                 KnownChainId.previewAH
@@ -105,7 +71,5 @@ enum AppConfig {
                 KnownChainId.releaseAH
             #endif
         }
-
-        static var usdtChain: ChainModel.Id { assethubChain }
     }
 }
