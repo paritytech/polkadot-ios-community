@@ -2,24 +2,8 @@ import Foundation
 import Operation_iOS
 import CoreData
 
+/// Read-only: the aggregate rows are written by `ChatMessageEntityMapper` from the stored reaction messages.
 protocol ChatReactionRepositoryProtocol {
-    func saveReaction(_ reaction: Chat.MessageReaction) -> CompoundOperationWrapper<Void>
-
-    func updateReaction(
-        _ reaction: Chat.MessageReaction,
-        removing reactionsToRemove: [Chat.MessageReaction]
-    ) -> CompoundOperationWrapper<Void>
-
-    func removeReaction(
-        messageId: String,
-        emoji: String,
-        origin: Chat.LocalMessage.Origin
-    ) -> CompoundOperationWrapper<Void>
-
-    func removeReactions(
-        _ reactions: [Chat.MessageReaction]
-    ) -> CompoundOperationWrapper<Void>
-
     func fetchReactions(for messageId: String) -> CompoundOperationWrapper<[Chat.MessageReaction]>
 
     func fetchReactions(for messageIds: [String]) -> CompoundOperationWrapper<[String: [Chat.MessageReaction]]>
@@ -39,62 +23,6 @@ final class ChatReactionRepository {
 }
 
 extension ChatReactionRepository: ChatReactionRepositoryProtocol {
-    func saveReaction(
-        _ reaction: Chat.MessageReaction
-    ) -> CompoundOperationWrapper<Void> {
-        let saveOperation = repository.saveOperation({
-            [reaction]
-        }, { [] })
-
-        return CompoundOperationWrapper(targetOperation: saveOperation)
-    }
-
-    func updateReaction(
-        _ reaction: Chat.MessageReaction,
-        removing reactionsToRemove: [Chat.MessageReaction]
-    ) -> CompoundOperationWrapper<Void> {
-        let idsToRemove = reactionsToRemove.map {
-            "\($0.messageId)_\($0.emoji)_\($0.origin.rawType)"
-        }
-
-        let saveOperation = repository.saveOperation({
-            [reaction]
-        }, {
-            idsToRemove
-        })
-
-        return CompoundOperationWrapper(targetOperation: saveOperation)
-    }
-
-    func removeReaction(
-        messageId: String,
-        emoji: String,
-        origin: Chat.LocalMessage.Origin
-    ) -> CompoundOperationWrapper<Void> {
-        let identifier = "\(messageId)_\(emoji)_\(origin.rawType)"
-
-        let removeOperation = repository.saveOperation(
-            { [] },
-            { [identifier] }
-        )
-
-        return CompoundOperationWrapper(targetOperation: removeOperation)
-    }
-
-    func removeReactions(
-        _ reactions: [Chat.MessageReaction]
-    ) -> CompoundOperationWrapper<Void> {
-        let idsToRemove = reactions.map {
-            "\($0.messageId)_\($0.emoji)_\($0.origin.rawType)"
-        }
-
-        let saveOperation = repository.saveOperation({ [] }, {
-            idsToRemove
-        })
-
-        return CompoundOperationWrapper(targetOperation: saveOperation)
-    }
-
     func fetchReactions(
         for messageId: String
     ) -> CompoundOperationWrapper<[Chat.MessageReaction]> {

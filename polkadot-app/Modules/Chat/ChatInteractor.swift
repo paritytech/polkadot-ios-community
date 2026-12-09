@@ -270,17 +270,11 @@ extension ChatInteractor: ChatInteractorInputProtocol {
         }
     }
 
+    // The aggregate is derived from the stored rows by the message mapper, so sending is all that's needed.
     private func updateReactions(
         from ownReactions: [Chat.MessageReaction],
         to reaction: Chat.MessageReaction
     ) async throws {
-        try await reactionRepository
-            .updateReaction(
-                reaction,
-                removing: ownReactions
-            )
-            .asyncExecute()
-
         try await engine.sendUserMessage(with: .reacted(.init(
             messageId: reaction.messageId,
             emoji: reaction.emoji
@@ -299,10 +293,6 @@ extension ChatInteractor: ChatInteractorInputProtocol {
     private func removeOwnReactions(
         _ ownReactions: [Chat.MessageReaction]
     ) async throws {
-        try await reactionRepository
-            .removeReactions(ownReactions)
-            .asyncExecute()
-
         for reaction in ownReactions {
             try await engine.sendUserMessage(
                 with: .reactionRemoved(.init(
