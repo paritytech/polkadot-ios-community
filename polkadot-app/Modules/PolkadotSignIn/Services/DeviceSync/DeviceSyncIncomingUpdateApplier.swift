@@ -112,7 +112,8 @@ private extension DeviceSyncIncomingUpdateApplier {
                  .incomingRequestsStatusUpdated,
                  .outgoingRequestsAdded,
                  .outgoingRequestsStatusUpdated,
-                 .contactDevicesChanged:
+                 .contactDevicesChanged,
+                 .chatsSeenStateUpdated:
                 try await applyChatState(entity)
             case let .coinsHandedOff(coins):
                 try await coinageStateApplier.applyHandedOffCoins(coins)
