@@ -10,14 +10,13 @@ extension DeviceSyncChatStateApplier {
             for state in states {
                 guard case let .contact(accountId) = state.chatId else { continue }
 
-                let chatId = Chat.Id.person(accountId)
-                guard let chat: CDChat = try context.first(for: .chat(for: chatId.rawRepresentation)) else {
+                guard let chat: CDChat = try context.first(for: .chatWithContact(for: accountId)) else {
                     logger.debug("No chat for synced seen state, skipping")
                     continue
                 }
 
-                try Self.applyPeerSeen(state.peerSeen, to: chat, chatId: chatId, in: context)
-                try Self.applySentSeen(state.sentSeen, to: chat, chatId: chatId, in: context)
+                try Self.applyPeerSeen(state.peerSeen, to: chat, in: context)
+                try Self.applySentSeen(state.sentSeen, to: chat, in: context)
             }
         }
     }
@@ -27,10 +26,9 @@ private extension DeviceSyncChatStateApplier {
     static func applyPeerSeen(
         _ mark: Chat.DeviceSyncSeenMark?,
         to chat: CDChat,
-        chatId: Chat.Id,
         in context: NSManagedObjectContext
     ) throws {
-        guard let mark else { return }
+        guard let mark, let chatId = chat.chatId else { return }
 
         let content = ChatRemoteMessageContent.SeenContent(messageId: mark.messageId, timestamp: mark.timestamp)
         guard let order = try context.seenReceiptOrder(for: [content], in: chatId), order > chat.peerSeenOrder else {
@@ -43,10 +41,9 @@ private extension DeviceSyncChatStateApplier {
     static func applySentSeen(
         _ mark: Chat.DeviceSyncSeenMark?,
         to chat: CDChat,
-        chatId: Chat.Id,
         in context: NSManagedObjectContext
     ) throws {
-        guard let mark else { return }
+        guard let mark, let chatId = chat.chatId else { return }
 
         guard
             let message = try context.incomingMessage(
