@@ -18,8 +18,8 @@ struct AccountShareFactoryTests {
         #expect(items.count == 2)
         #expect(items.first is UIImage)
         #expect(
-            message == "Hey! I’m using the Polkadot app for chat. It’s private and easy to use. "
-                + "Download it at https://example.com/app and add me – my username is alice.22."
+            message == "Hey! I’m using the Polkadot app to chat. It’s private and easy to use. "
+                + "Download it at https://example.com/app and add me. My username is alice.22."
         )
     }
 
@@ -33,8 +33,8 @@ struct AccountShareFactoryTests {
         #expect(items.count == 2)
         #expect(items.first is UIImage)
         #expect(
-            message == "Hey! I’m using the Polkadot app for chat. It’s private and easy to use. "
-                + "Add me – my username is alice.22."
+            message == "Hey! I’m using the Polkadot app to chat. It’s private and easy to use. "
+                + "Add me. My username is alice.22."
         )
     }
 }
@@ -50,6 +50,7 @@ private func makeConfig(appSharingUrl: URL?) -> RemoteAppConfig {
         offrampUrl: nil,
         accountDataStoreContract: nil,
         paymentAsset: nil,
-        appSharingUrl: appSharingUrl
+        appSharingUrl: appSharingUrl,
+        coinagePrivacyConfig: nil
     )
 }

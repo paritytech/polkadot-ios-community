@@ -12,6 +12,7 @@ extension Chat {
         case outgoingRequest
         case cancelledRequest
         case blockedUser
+        case peerLeft
         case empty
 
         var isInputField: Bool {
@@ -29,6 +30,10 @@ extension Chat {
         let icon: Icon
         let input: PeerMetadataInput
         let moreActions: [Chat.PeerAction]
+
+        var canCall: Bool {
+            moreActions.contains(.audioCall) || moreActions.contains(.videoCall)
+        }
     }
 }
 

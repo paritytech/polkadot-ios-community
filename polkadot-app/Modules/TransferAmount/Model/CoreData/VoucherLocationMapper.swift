@@ -4,13 +4,13 @@ import Coinage
 import Operation_iOS
 
 /// Writes only the location-sync fields (`onChainState`, `recyclerIndex`, `recyclerMembers`,
-/// `enteredAt` and the two fungibility scores) onto an existing `CDVoucher`, leaving every other
-/// column untouched.
+/// `recyclerUnloaded`, `enteredAt` and the two fungibility scores) onto an existing `CDVoucher`, leaving
+/// every other column untouched.
 ///
 /// Write-only in the sense that it never transforms an entity back into a model. It does read
-/// `recyclerIndex`, `enteredAt` and `maxFungibilityCaptured`: both the first confirmed inclusion
-/// time and the frozen ceiling are held for as long as the voucher stays in one ring, so the write
-/// has to know which ring was stored before it.
+/// `recyclerIndex`, `enteredAt`, `recyclerUnloaded` and `maxFungibilityCaptured`: the first confirmed
+/// inclusion time, the last delivered unloaded count and the frozen ceiling are held for as long as the
+/// voucher stays in one ring, so the write has to know which ring was stored before it.
 final class VoucherLocationMapper {
     enum MappingError: Error {
         case missingVoucher
@@ -69,6 +69,8 @@ private extension VoucherLocationMapper {
             entity.recyclerMembers = 0
         }
 
+        populateUnloaded(entity: entity, recycler: recycler, previousRecyclerIndex: previousRecyclerIndex)
+
         entity.onChainState = Self.rawState(of: model.remoteState)
 
         let enteredNewRing = entity.recyclerIndex != previousRecyclerIndex
@@ -82,6 +84,19 @@ private extension VoucherLocationMapper {
         case .onboarding: 1
         case .inRecycler: 2
         case .unloaded: 3
+        }
+    }
+
+    func populateUnloaded(entity: CoreDataEntity, recycler: Voucher.Recycler?, previousRecyclerIndex: Int64) {
+        guard let recycler else {
+            entity.recyclerUnloaded = nil
+            return
+        }
+
+        if let unloadedCount = recycler.unloadedCount {
+            entity.recyclerUnloaded = NSNumber(value: Int64(unloadedCount))
+        } else if previousRecyclerIndex != Int64(recycler.index) {
+            entity.recyclerUnloaded = nil
         }
     }
 

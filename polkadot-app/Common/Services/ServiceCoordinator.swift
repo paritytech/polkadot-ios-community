@@ -333,7 +333,10 @@ extension ServiceCoordinator {
 
         let notificationBadgeSyncService = NotificationBadgeSyncService(logger: logger)
 
-        let messageExpansionService = createCompactedMessageExpansionService(logger: logger)
+        let messageExpansionService = createCompactedMessageExpansionService(
+            inboxService: chatCoordinator.inboxService,
+            logger: logger
+        )
         let statementRenewalLoop = StatementRenewalLoop(
             durabilityRenewal: durabilityRenewal,
             backgroundExecutor: ConnectionRetainingExecutor(provider: ChainRegistryFacade.sharedRegistry)
@@ -462,7 +465,7 @@ private extension ServiceCoordinator {
         ChatRequestServiceFactory(
             remoteContactResolver: CompoundRemoteContactResolver(
                 resolvers: [
-                    remoteAccountOperation(chatChainId: AppConfig.Chains.usernameChain)
+                    remoteAccountOperation(chatChainId: AppConfig.Chains.assethubChain)
                 ],
                 logger: Logger.shared
             ),

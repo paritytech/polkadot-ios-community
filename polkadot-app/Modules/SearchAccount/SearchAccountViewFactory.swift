@@ -27,7 +27,7 @@ enum SearchAccountViewFactory {
                 operationQueue: operationQueue
             ),
             chainRegistry: chainRegistry,
-            usernameChainId: AppConfig.Chains.usernameChain,
+            usernameChainId: AppConfig.Chains.assethubChain,
             operationQueue: operationQueue,
             logger: logger
         )
@@ -58,7 +58,8 @@ enum SearchAccountViewFactory {
             chatOpenResolver: ChatOpenModelResolver(),
             chainAsset: chainAsset,
             logger: logger,
-            fundingDomainProvider: fundingDomainProvider
+            fundingDomainProvider: fundingDomainProvider,
+            contactsStorage: ContactsLocalStorageService()
         )
         let wireframe = SearchAccountWireframe(coinageServicing: coinageServicing)
         let presenter = SearchAccountPresenter(
