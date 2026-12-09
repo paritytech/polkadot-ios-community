@@ -10,7 +10,6 @@
 		0C06A1642EC6A51300E06744 /* MessageExchangeKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0C06A1632EC6A51300E06744 /* MessageExchangeKit */; };
 		0C0D0E1B2F90FE3E00D9D574 /* Individuality in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0D0E1A2F90FE3E00D9D574 /* Individuality */; };
 		0C0DFC2F2F90983800D9D574 /* Individuality in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0DFC2E2F90983800D9D574 /* Individuality */; };
-		0C148EEE2EAA61B9002497EC /* AssetExchange in Frameworks */ = {isa = PBXBuildFile; productRef = 0C148EED2EAA61B9002497EC /* AssetExchange */; };
 		0C148EF02EAA61DC002497EC /* HydrationSdk in Frameworks */ = {isa = PBXBuildFile; productRef = 0C148EEF2EAA61DC002497EC /* HydrationSdk */; };
 		0C148EF42EAA61E8002497EC /* XcmDefinition in Frameworks */ = {isa = PBXBuildFile; productRef = 0C148EF32EAA61E8002497EC /* XcmDefinition */; };
 		0C2A9D532F868F4F00E753AE /* SubstrateSdkExt in Frameworks */ = {isa = PBXBuildFile; productRef = 0C2A9D522F868F4F00E753AE /* SubstrateSdkExt */; };
@@ -341,7 +340,6 @@
 				0C0DFC2F2F90983800D9D574 /* Individuality in Frameworks */,
 				0CA3EA882EAA711100C43F10 /* AssetHubSdk in Frameworks */,
 				A5B437012E96B82E00CFF21D /* MessageExchangeKit in Frameworks */,
-				0C148EEE2EAA61B9002497EC /* AssetExchange in Frameworks */,
 				A5B5899C2F5F0F4E00A9458D /* OperationExt in Frameworks */,
 				A5B436FF2E96B82700CFF21D /* AppDependencies in Frameworks */,
 				A5A948F02F4CA925001E514C /* Coinage in Frameworks */,
@@ -493,7 +491,6 @@
 			packageProductDependencies = (
 				A5B436FE2E96B82700CFF21D /* AppDependencies */,
 				A5B437002E96B82E00CFF21D /* MessageExchangeKit */,
-				0C148EED2EAA61B9002497EC /* AssetExchange */,
 				0C148EEF2EAA61DC002497EC /* HydrationSdk */,
 				0C148EF32EAA61E8002497EC /* XcmDefinition */,
 				0CA3EA872EAA711100C43F10 /* AssetHubSdk */,
@@ -1795,10 +1792,6 @@
 		0C0DFC2E2F90983800D9D574 /* Individuality */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Individuality;
-		};
-		0C148EED2EAA61B9002497EC /* AssetExchange */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = AssetExchange;
 		};
 		0C148EEF2EAA61DC002497EC /* HydrationSdk */ = {
 			isa = XCSwiftPackageProductDependency;
