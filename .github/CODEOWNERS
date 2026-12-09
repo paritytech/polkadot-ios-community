@@ -15,7 +15,6 @@
 /Configs/ @ERussel @sergkononenko @veljkovranic
 
 /Packages/AppDependencies @sergkononenko @ERussel @veljkovranic
-/Packages/AssetHubSdk @ERussel @veljkovranic
 /Packages/BulletinChain @ERussel @sergkononenko @veljkovranic
 /Packages/CarParser @ERussel @sergkononenko @veljkovranic
 /Packages/ChainStore @sergkononenko @ERussel @veljkovranic
@@ -23,7 +22,6 @@
 /Packages/CommonService @ERussel @veljkovranic
 /Packages/FoundationExt @sergkononenko @veljkovranic
 /Packages/HandoffService @ERussel @sergkononenko @veljkovranic
-/Packages/HydrationSdk @ERussel @veljkovranic
 /Packages/Individuality @ERussel @sergkononenko @veljkovranic
 /Packages/JailbreakDetection @sergkononenko @veljkovranic
 /Packages/KeyDerivation @ERussel @veljkovranic
