@@ -34,7 +34,7 @@ private extension DeviceSyncChatStateCollector {
 
         return NSCompoundPredicate(andPredicateWithSubpredicates: [
             marked,
-            NSPredicate(format: "%K > %@", #keyPath(CDChat.contact.modifiedAt), cutoff as NSDate)
+            NSPredicate(format: "%K >= %@", #keyPath(CDChat.contact.modifiedAt), cutoff as NSDate)
         ])
     }
 

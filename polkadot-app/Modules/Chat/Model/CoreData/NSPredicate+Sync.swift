@@ -2,9 +2,9 @@ import Foundation
 import SubstrateSdk
 
 extension NSPredicate {
-    static func contactsAcceptedAfter(_ date: Date) -> NSPredicate {
+    static func contactsAcceptedAtOrAfter(_ date: Date) -> NSPredicate {
         NSPredicate(
-            format: "%K > %@",
+            format: "%K >= %@",
             #keyPath(CDChatContact.acceptedAt),
             date as NSDate
         )
@@ -17,9 +17,9 @@ extension NSPredicate {
         )
     }
 
-    static func removedChatsAfter(_ date: Date) -> NSPredicate {
+    static func removedChatsAtOrAfter(_ date: Date) -> NSPredicate {
         NSPredicate(
-            format: "%K > %@",
+            format: "%K >= %@",
             #keyPath(CDRemovedChat.removedAt),
             date as NSDate
         )
@@ -29,9 +29,9 @@ extension NSPredicate {
         NSPredicate(format: "%K == %@", #keyPath(CDRemovedChat.identifier), accountId.toHex())
     }
 
-    static func devicesCreatedAfter(_ date: Date) -> NSPredicate {
+    static func devicesCreatedAtOrAfter(_ date: Date) -> NSPredicate {
         NSPredicate(
-            format: "%K > %@",
+            format: "%K >= %@",
             #keyPath(CDLocalDevice.createdAt),
             date as NSDate
         )
@@ -124,7 +124,7 @@ private extension NSPredicate {
 
         let messageAddedAfter = messagesModifiedAtOrAfter(timestamp)
         let contactAcceptedAfter = NSPredicate(
-            format: "%K > %@",
+            format: "%K >= %@",
             #keyPath(CDChatMessage.chat.contact.acceptedAt),
             Date.fromChatTimestamp(timestamp) as NSDate
         )

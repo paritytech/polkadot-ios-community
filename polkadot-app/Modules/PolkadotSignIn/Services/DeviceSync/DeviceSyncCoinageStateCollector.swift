@@ -144,7 +144,7 @@ private extension DeviceSyncCoinageStateCollector {
         request.predicate = cutoff.map {
             NSCompoundPredicate(andPredicateWithSubpredicates: [
                 committed,
-                NSPredicate(format: "%K > %@", #keyPath(CDCoin.handoffCommittedAt), $0 as NSDate)
+                NSPredicate(format: "%K >= %@", #keyPath(CDCoin.handoffCommittedAt), $0 as NSDate)
             ])
         } ?? committed
         return request
@@ -160,7 +160,7 @@ private extension DeviceSyncCoinageStateCollector {
         request.predicate = cutoff.map {
             NSCompoundPredicate(andPredicateWithSubpredicates: [
                 settled,
-                NSPredicate(format: "%K > %@", #keyPath(CDOutgoingTransferState.modifiedAt), $0 as NSDate)
+                NSPredicate(format: "%K >= %@", #keyPath(CDOutgoingTransferState.modifiedAt), $0 as NSDate)
             ])
         } ?? settled
         return request
@@ -176,7 +176,7 @@ private extension DeviceSyncCoinageStateCollector {
         request.predicate = cutoff.map {
             NSCompoundPredicate(andPredicateWithSubpredicates: [
                 settled,
-                NSPredicate(format: "%K > %@", #keyPath(CDIncomingTransferState.modifiedAt), $0 as NSDate)
+                NSPredicate(format: "%K >= %@", #keyPath(CDIncomingTransferState.modifiedAt), $0 as NSDate)
             ])
         } ?? settled
         return request

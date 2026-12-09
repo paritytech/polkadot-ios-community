@@ -82,7 +82,6 @@ struct DeviceTransferMessagePage {
 
 protocol DeviceTransferChangesCollecting {
     func collectChatStateEntities(since checkpoint: UInt64?) async throws -> [Chat.DeviceSyncEntity]
-    /// Seen marks and coinage state: both resolve against messages, so they follow the round's pages.
     func collectTrailingStateEntities(since checkpoint: UInt64?) async throws -> [Chat.DeviceSyncEntity]
     func countChatStateItems(since checkpoint: UInt64?) async throws -> Int
     func countTrailingStateItems(since checkpoint: UInt64?) async throws -> Int
@@ -122,7 +121,7 @@ extension DeviceSyncOutgoingChangesCollector: DeviceTransferChangesCollecting {
             .fetchCountOperation()
             .asyncExecute()
         let removedChats = try await removedChatRepositoryFactory
-            .createRepository(forFilter: cutoff.map { NSPredicate.removedChatsAfter($0) })
+            .createRepository(forFilter: cutoff.map { NSPredicate.removedChatsAtOrAfter($0) })
             .fetchCountOperation()
             .asyncExecute()
 
@@ -178,7 +177,7 @@ extension DeviceSyncOutgoingChangesCollector: DeviceTransferChangesCollecting {
 
 private extension DeviceSyncOutgoingChangesCollector {
     func collectDeviceChanges(after cutoff: Date?) async throws -> [Chat.DeviceSyncEntity] {
-        let deviceFilter = cutoff.map { NSPredicate.devicesCreatedAfter($0) }
+        let deviceFilter = cutoff.map { NSPredicate.devicesCreatedAtOrAfter($0) }
         let devices = try await deviceRepositoryFactory
             .createRepository(forFilter: deviceFilter)
             .fetchAllOperation(with: .init())
@@ -201,7 +200,7 @@ private extension DeviceSyncOutgoingChangesCollector {
 
     func contactsPredicate(after cutoff: Date?) -> NSPredicate {
         let predicates: [NSPredicate] = [
-            cutoff.map { NSPredicate.contactsAcceptedAfter($0) },
+            cutoff.map { NSPredicate.contactsAcceptedAtOrAfter($0) },
             NSPredicate.acceptedContacts,
             NSPredicate(format: "%K IN %@", #keyPath(CDChatContact.ownSignKeyId), Array(ownSignKeyIds))
         ].compactMap { $0 }
@@ -210,7 +209,7 @@ private extension DeviceSyncOutgoingChangesCollector {
     }
 
     func collectRemovedChatChanges(after cutoff: Date?) async throws -> [Chat.DeviceSyncEntity] {
-        let removedFilter = cutoff.map { NSPredicate.removedChatsAfter($0) }
+        let removedFilter = cutoff.map { NSPredicate.removedChatsAtOrAfter($0) }
         let removedChats = try await removedChatRepositoryFactory
             .createRepository(forFilter: removedFilter)
             .fetchAllOperation(with: .init())

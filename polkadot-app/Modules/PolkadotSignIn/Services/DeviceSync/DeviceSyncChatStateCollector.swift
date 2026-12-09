@@ -172,7 +172,7 @@ private extension DeviceSyncChatStateCollector {
     }
 
     static func blockStatesPredicate(after cutoff: Date?) -> NSPredicate {
-        cutoff.map { modified(after: $0) } ?? .blockedContacts()
+        cutoff.map { modified(atOrAfter: $0) } ?? .blockedContacts()
     }
 
     static func incomingPredicate(after cutoff: Date?) -> NSPredicate {
@@ -181,7 +181,7 @@ private extension DeviceSyncChatStateCollector {
             #keyPath(CDChatRequest.status),
             [Chat.RequestStatus.incoming(.accepted).rawValue, Chat.RequestStatus.incoming(.declined).rawValue]
         )
-        return cutoff.map { NSCompoundPredicate(andPredicateWithSubpredicates: [decided, modified(after: $0)]) }
+        return cutoff.map { NSCompoundPredicate(andPredicateWithSubpredicates: [decided, modified(atOrAfter: $0)]) }
             ?? decided
     }
 
@@ -191,7 +191,7 @@ private extension DeviceSyncChatStateCollector {
             #keyPath(CDChatRequest.status),
             Chat.RequestStatus.outgoing(.pending).rawValue
         )
-        return cutoff.map { NSCompoundPredicate(andPredicateWithSubpredicates: [outgoing, modified(after: $0)]) }
+        return cutoff.map { NSCompoundPredicate(andPredicateWithSubpredicates: [outgoing, modified(atOrAfter: $0)]) }
             ?? outgoing
     }
 
@@ -201,12 +201,13 @@ private extension DeviceSyncChatStateCollector {
             #keyPath(CDContactDevice.contact),
             #keyPath(CDContactDevice.contact.chatRequest)
         )
-        return cutoff.map { NSCompoundPredicate(andPredicateWithSubpredicates: [accepted, modified(after: $0)]) }
+        return cutoff.map { NSCompoundPredicate(andPredicateWithSubpredicates: [accepted, modified(atOrAfter: $0)]) }
             ?? accepted
     }
 
-    static func modified(after date: Date) -> NSPredicate {
-        NSPredicate(format: "modifiedAt > %@", date as NSDate)
+    /// Inclusive like every sync cutoff: a row stamped in the cutoff's millisecond is re-sent, never lost.
+    static func modified(atOrAfter date: Date) -> NSPredicate {
+        NSPredicate(format: "modifiedAt >= %@", date as NSDate)
     }
 }
 

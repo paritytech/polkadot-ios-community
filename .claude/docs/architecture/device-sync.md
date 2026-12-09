@@ -123,7 +123,9 @@ Device transfer pages messages in modification order and stamps each update with
 (`DeviceTransferSenderSequencer`). The receiver persists the stamp of every applied update, only moving forward, and
 sends it back as `DeviceTransferControl.resume(fromTimePoint:)`; the sender resumes with messages modified at or after
 it, so a page can arrive twice and application stays idempotent. Device sync collects "modified at or after" the
-checkpoint for the same reason: a row stamped in the checkpoint's millisecond is re-sent rather than lost.
+checkpoint for the same reason: a row stamped in the checkpoint's millisecond is re-sent rather than lost. Every state
+cutoff (contacts, removed chats, devices, block states, requests, device changes, seen state, coinage) compares the
+same way, "at or after"; only the message pager's cursor is strict, since it continues after a row it already sent.
 
 ## Device Transfer Connection Attempts
 
