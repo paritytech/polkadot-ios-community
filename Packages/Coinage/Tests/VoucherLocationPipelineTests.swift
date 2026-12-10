@@ -79,7 +79,9 @@ private extension VoucherLocationPipelineTests {
             databaseFactory: database,
             chainReader: chain,
             ringCapacityProvider: StubRingCapacityProvider(capacities: [exponent: 10]),
-            aliasProvider: { Data(repeating: UInt8(truncatingIfNeeded: $0.item), count: 32) },
+            voucherKeyFactory: VoucherKeypairFactory(
+                entropyManager: MockEntropyManager(entropy: Data(repeating: 0x5A, count: 32))
+            ),
             logger: StubLogger()
         )
     }

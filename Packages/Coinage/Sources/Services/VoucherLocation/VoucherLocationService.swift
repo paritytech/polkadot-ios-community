@@ -18,7 +18,7 @@ public final class VoucherLocationService: BaseSyncService {
     private let databaseFactory: any DatabaseDependencyFactoring
     private let chainReader: any VoucherLocationChainReading
     private let ringCapacityProvider: any RingCapacityProviding
-    private let aliasProvider: (CoinageKeyIndex) throws -> Data
+    private let voucherKeyFactory: any VoucherKeyDeriving
 
     private var localVouchersMonitoringTask: Task<Void, Error>?
     private var voucherStatusSubscriptionTask: Task<Void, Error>?
@@ -28,14 +28,14 @@ public final class VoucherLocationService: BaseSyncService {
         databaseFactory: any DatabaseDependencyFactoring,
         chainReader: any VoucherLocationChainReading,
         ringCapacityProvider: any RingCapacityProviding,
-        aliasProvider: @escaping (CoinageKeyIndex) throws -> Data,
+        voucherKeyFactory: any VoucherKeyDeriving,
         logger: any SDKLoggerProtocol
     ) {
         self.instanceId = instanceId
         self.databaseFactory = databaseFactory
         self.chainReader = chainReader
         self.ringCapacityProvider = ringCapacityProvider
-        self.aliasProvider = aliasProvider
+        self.voucherKeyFactory = voucherKeyFactory
         super.init(logger: logger)
     }
 
@@ -233,7 +233,7 @@ extension VoucherLocationService {
     private func aliases(for tracked: TrackedSet) -> [CoinageKeyIndex: Data] {
         tracked.aliasEligible.reduce(into: [:]) { aliases, index in
             do {
-                aliases[index] = try aliasProvider(index)
+                aliases[index] = try voucherKeyFactory.alias(for: index)
             } catch {
                 logger.error("Voucher alias derivation failed for \(index): \(error)")
             }

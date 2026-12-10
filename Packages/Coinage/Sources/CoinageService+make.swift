@@ -356,7 +356,7 @@ public extension CoinageService {
                 logger: logger
             ),
             ringCapacityProvider: ringCapacityProvider,
-            aliasProvider: { try voucherKeypairFactory.alias(for: $0) },
+            voucherKeyFactory: voucherKeypairFactory,
             logger: logger
         )
 
@@ -483,12 +483,5 @@ public extension CoinageService {
         )
 
         return coinageService
-    }
-}
-
-extension VoucherKeyDeriving {
-    func alias(for index: CoinageKeyIndex) throws -> Data {
-        try createKeyManager(index: index)
-            .deriveAlias(for: UnloadTokenContextBuilder.recyclerAliasContext)
     }
 }
