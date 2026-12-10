@@ -99,8 +99,7 @@ Derived: `available` = `availablePrivate (+ gainingPrivacy.amount when canSpendW
 
 ## Voucher location
 
-`VoucherLocationService` (`Packages/Coinage/Sources/Services/VoucherLocation/`) keeps every tracked voucher's
-`remoteState` current in two subscription phases: `Members` per voucher, then `RingKeysStatus`,
+`VoucherLocationService` keeps every tracked voucher's `remoteState` current in two subscription phases: `Members` per voucher, then `RingKeysStatus`,
 `RecyclersUnloadedCount` and `RecyclerAliasStates` for the rings and vouchers those positions call for, joined
 by the pure `resolveLocations`. The alias row is the only proof of a spend (an unload leaves the member row
 in place), so an alias read `.unloaded` makes the voucher `.unloaded` whatever its position says; it then
