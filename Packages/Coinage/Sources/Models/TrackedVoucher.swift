@@ -50,7 +50,7 @@ extension TrackedVoucher {
     /// A voucher a local entry spends is the durability engine's to judge: a self-inflicted `.unloaded`
     /// would read to the entry's rebuild as "redeemed by someone else", and once the entry settled the
     /// verdict is already known locally.
-    var isAliasEligible: Bool {
+    var aliasNotUsed: Bool {
         !state.isInUse && !state.isConsumed
     }
 }

@@ -106,7 +106,7 @@ in place), so an alias read `.unloaded` makes the voucher `.unloaded` whatever i
 fails every balance predicate and is never selected. The verdict is reversible: the row stays tracked, the
 write-only `VoucherLocationMapper` keeps the ring columns, and a fork that retracts the alias re-resolves the
 voucher into its ring. Vouchers a local entry spends or has spent get no alias subscription
-(`TrackedVoucher.isAliasEligible`): the durability engine is their judge, and a self-inflicted `.unloaded`
+(`TrackedVoucher.aliasNotUsed`): the durability engine is their judge, and a self-inflicted `.unloaded`
 would read to the entry's rebuild as "redeemed by someone else". A member row that disappears (ring archival)
 reads `.unlocated`, never spent.
 

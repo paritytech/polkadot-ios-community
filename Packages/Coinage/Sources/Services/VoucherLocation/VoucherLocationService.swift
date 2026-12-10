@@ -80,15 +80,15 @@ extension VoucherLocationService {
     struct TrackedSet {
         struct Fingerprint: Equatable {
             let enteredAt: Date?
-            let aliasEligible: Bool
+            let aliasNotUsed: Bool
         }
 
         let vouchers: [Voucher]
-        let aliasEligible: Set<CoinageKeyIndex>
+        let aliasNotUsed: Set<CoinageKeyIndex>
 
         init(_ tracked: [TrackedVoucher]) {
             vouchers = tracked.map(\.voucher)
-            aliasEligible = Set(tracked.filter(\.isAliasEligible).map(\.voucher.derivationIndex))
+            aliasNotUsed = Set(tracked.filter(\.aliasNotUsed).map(\.voucher.derivationIndex))
         }
 
         var fingerprint: [PublicKey: Fingerprint] {
@@ -96,7 +96,7 @@ extension VoucherLocationService {
                 vouchers.map {
                     ($0.publicKey, Fingerprint(
                         enteredAt: $0.recycler?.enteredAt,
-                        aliasEligible: aliasEligible.contains($0.derivationIndex)
+                        aliasNotUsed: aliasNotUsed.contains($0.derivationIndex)
                     ))
                 },
                 uniquingKeysWith: { first, _ in first }
@@ -231,7 +231,7 @@ extension VoucherLocationService {
 
     /// A derivation that fails leaves that voucher resolved from its position alone, not the run failed.
     private func aliases(for tracked: TrackedSet) -> [CoinageKeyIndex: Data] {
-        tracked.aliasEligible.reduce(into: [:]) { aliases, index in
+        tracked.aliasNotUsed.reduce(into: [:]) { aliases, index in
             do {
                 aliases[index] = try voucherKeyFactory.alias(for: index)
             } catch {
