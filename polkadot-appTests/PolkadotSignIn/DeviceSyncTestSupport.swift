@@ -85,6 +85,8 @@ private final class UnusedDeviceSyncStorageFacade: StorageFacadeProtocol {
 private struct EmptyChatStateCollector: DeviceSyncChatStateCollecting {
     func collect(after _: Date?) async throws -> [Chat.DeviceSyncEntity] { [] }
     func count(after _: Date?) async throws -> Int { 0 }
+    func collectSeenStates(after _: Date?) async throws -> [Chat.DeviceSyncEntity] { [] }
+    func countSeenStates(after _: Date?) async throws -> Int { 0 }
 }
 
 private struct EmptyChatStateApplier: DeviceSyncChatStateApplying {
@@ -94,6 +96,7 @@ private struct EmptyChatStateApplier: DeviceSyncChatStateApplying {
     func applyOutgoingRequests(_: [Chat.DeviceSyncOutgoingChatRequest]) async throws {}
     func applyOutgoingStatusUpdates(_: [Chat.DeviceSyncOutgoingRequestStatusUpdate]) async throws {}
     func applyContactDeviceChanges(_: [Chat.DeviceSyncContactDeviceChange]) async throws {}
+    func applySeenStates(_: [Chat.DeviceSyncChatSeenState]) async throws {}
 }
 
 private struct EmptyCoinageStateCollector: DeviceSyncCoinageStateCollecting {

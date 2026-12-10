@@ -13,7 +13,7 @@ protocol DeviceTransferSenderSequencing {
 }
 
 /// Rounds repeat from the previous round's end until one carries nothing. Within a round chat state comes first,
-/// so chats exist before their messages, and coinage state last, so claims find their messages.
+/// so chats exist before their messages, and seen marks and coinage state last, so they find their messages.
 final class DeviceTransferSenderSequencer {
     static let defaultMessagePageSize = 200
 
@@ -22,7 +22,7 @@ final class DeviceTransferSenderSequencer {
         case nextRound
         case chatState
         case messages(after: DeviceTransferMessageCursor?)
-        case coinageState
+        case trailingState
         case closing
         case finished
     }
@@ -99,9 +99,9 @@ private extension DeviceTransferSenderSequencer {
             return try await entitiesStep(collector.collectChatStateEntities(since: round.stateSince))
         case let .messages(cursor):
             return try await messagesStep(after: cursor)
-        case .coinageState:
+        case .trailingState:
             phase = .closing
-            return try await entitiesStep(collector.collectCoinageStateEntities(since: round.stateSince))
+            return try await entitiesStep(collector.collectTrailingStateEntities(since: round.stateSince))
         case .closing:
             logger.debug("Device transfer round up to \(round.end) carried \(itemCount) item(s)")
             phase = itemCount > 0 ? .nextRound : .finished
@@ -120,7 +120,7 @@ private extension DeviceTransferSenderSequencer {
 
         let total = try await collector.countChatStateItems(since: nil)
             + collector.countMessages(since: round.cutoff, modifiedUpTo: round.modifiedUpTo)
-            + collector.countCoinageStateItems(since: nil)
+            + collector.countTrailingStateItems(since: nil)
 
         return .started(totalChanges: UInt32(clamping: total))
     }
@@ -133,7 +133,7 @@ private extension DeviceTransferSenderSequencer {
             limit: messagePageSize
         )
 
-        phase = page.nextCursor.map { .messages(after: $0) } ?? .coinageState
+        phase = page.nextCursor.map { .messages(after: $0) } ?? .trailingState
 
         guard !page.messages.isEmpty else { return nil }
 

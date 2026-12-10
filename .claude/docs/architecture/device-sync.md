@@ -88,6 +88,11 @@ DeviceSyncPeerEngineContext
     departure and the chat's `acceptedAt` from the chat's stored departure and acceptance rows, for every source
     (inbox, extension, sync, transfer). Sync appliers only route acceptance to the request mappers with their synced
     options; nothing in `PolkadotSignIn/Services/DeviceSync` derives contact state itself.
+21. **Seen state travels as message marks** — `chatsSeenStateUpdated` carries the peer's seen mark and our sent-receipt
+    mark as message id plus timestamp, placed after the messages of its update (sync) or in the round's trailing phase
+    (transfer); the receiver resolves them with the live receipt rule in `NSManagedObjectContext+SeenReceipt` (exact id,
+    else newest candidate at or before the timestamp) and never moves a mark backwards. The incremental stamp is the
+    contact's `modifiedAt`, written only by the live receipt paths; the applier stamps nothing.
 
 ## Connection Flow
 
@@ -118,7 +123,9 @@ Device transfer pages messages in modification order and stamps each update with
 (`DeviceTransferSenderSequencer`). The receiver persists the stamp of every applied update, only moving forward, and
 sends it back as `DeviceTransferControl.resume(fromTimePoint:)`; the sender resumes with messages modified at or after
 it, so a page can arrive twice and application stays idempotent. Device sync collects "modified at or after" the
-checkpoint for the same reason: a row stamped in the checkpoint's millisecond is re-sent rather than lost.
+checkpoint for the same reason: a row stamped in the checkpoint's millisecond is re-sent rather than lost. Every state
+cutoff (contacts, removed chats, devices, block states, requests, device changes, seen state, coinage) compares the
+same way, "at or after"; only the message pager's cursor is strict, since it continues after a row it already sent.
 
 ## Device Transfer Connection Attempts
 

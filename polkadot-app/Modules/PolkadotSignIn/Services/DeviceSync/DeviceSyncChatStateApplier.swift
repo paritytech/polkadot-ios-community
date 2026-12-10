@@ -12,16 +12,17 @@ protocol DeviceSyncChatStateApplying {
     func applyOutgoingRequests(_ requests: [Chat.DeviceSyncOutgoingChatRequest]) async throws
     func applyOutgoingStatusUpdates(_ updates: [Chat.DeviceSyncOutgoingRequestStatusUpdate]) async throws
     func applyContactDeviceChanges(_ changes: [Chat.DeviceSyncContactDeviceChange]) async throws
+    func applySeenStates(_ states: [Chat.DeviceSyncChatSeenState]) async throws
 }
 
 /// Writes block state and chat requests received from a sibling. Nothing here stamps `modifiedAt`: that would send
 /// every applied change straight back to the sibling it came from.
 final class DeviceSyncChatStateApplier {
-    private let databaseService: CoreDataServiceProtocol
+    let databaseService: CoreDataServiceProtocol
     private let remoteContactResolver: RemoteContactResolving
     private let tldProvider: DotNsTldProviding
     private let orderAllocator: (any ChatMessageOrderAllocating)?
-    private let logger: LoggerProtocol
+    let logger: LoggerProtocol
 
     /// `orderAllocator` is set by device transfer only: request messages then keep the sender's order.
     init(
