@@ -10,7 +10,6 @@ final class ChatInteractor {
 
     private let chatId: Chat.Id
     let engine: ChatEngineProtocol
-    private let reactionRepository: ChatReactionRepositoryProtocol
     private let reclaimCoinsService: any ReclaimCoinsServicing
     private let logger: LoggerProtocol
     private let usernameStorage: UsernameStoring
@@ -30,7 +29,6 @@ final class ChatInteractor {
     init(
         chatId: Chat.Id,
         engine: ChatEngineProtocol,
-        reactionRepository: ChatReactionRepositoryProtocol,
         reclaimCoinsService: any ReclaimCoinsServicing,
         usernameStorage: UsernameStoring = UsernameStorage(),
         permissionsService: CallPermissionsServicing = CallPermissionsService(),
@@ -40,7 +38,6 @@ final class ChatInteractor {
     ) {
         self.chatId = chatId
         self.engine = engine
-        self.reactionRepository = reactionRepository
         self.reclaimCoinsService = reclaimCoinsService
         self.usernameStorage = usernameStorage
         self.permissionsService = permissionsService
@@ -241,10 +238,8 @@ extension ChatInteractor: ChatInteractorInputProtocol {
             do {
                 let userOrigin = Chat.LocalMessage.Origin.user
 
-                let ownReactions = try await reactionRepository
-                    .fetchReactions(for: messageId)
-                    .asyncExecute()
-                    .filter { userOrigin == $0.origin }
+                let ownReactions = await state.message(withId: messageId)?.reactions
+                    .filter { userOrigin == $0.origin } ?? []
 
                 let hasReaction = ownReactions.contains(where: {
                     $0.emoji == emoji

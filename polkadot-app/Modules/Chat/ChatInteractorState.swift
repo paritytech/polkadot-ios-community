@@ -14,6 +14,11 @@ actor ChatInteractorState {
     private var pendingReactionTargetMessageId: Chat.MessageId?
     var model: MessageListModel?
 
+    func message(withId messageId: Chat.MessageId) -> Chat.LocalMessage? {
+        guard let model, let index = model.messagesById[messageId] else { return nil }
+        return model.allMessages[index]
+    }
+
     func onMessagesUpdate(_ messages: [Chat.LocalMessage]) -> MessageListModel {
         let unreadMessages = findAllUnreadMessages(from: messages)
         let unreadMessageIds = unreadMessages.map(\.messageId)

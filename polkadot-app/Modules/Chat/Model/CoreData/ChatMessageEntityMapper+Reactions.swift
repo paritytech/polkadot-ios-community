@@ -103,7 +103,11 @@ private extension ChatMessageEntityMapper {
 
         for (key, timestamp) in remaining {
             let row = try context.insertNew(CDChatMessageReaction.self)
-            row.identifier = "\(targetId)_\(key.emoji)_\(key.originType)"
+            row.identifier = Chat.MessageReaction.identifier(
+                messageId: targetId,
+                emoji: key.emoji,
+                originType: key.originType
+            )
             row.emoji = key.emoji
             row.originType = key.originType
             row.originKey = key.originKey
