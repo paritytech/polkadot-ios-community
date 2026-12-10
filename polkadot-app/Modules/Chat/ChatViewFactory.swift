@@ -128,17 +128,6 @@ enum ChatViewFactory {
         pendingRequest: ChatOpenModel.NewRequest?,
         uploadsAttachmentStore _: AttachmentStoring
     ) -> ChatInteractor? {
-        let storageFacade = UserDataStorageFacade.shared
-        let reactionRepository = ChatReactionRepository(
-            repository: AnyDataProviderRepository(
-                storageFacade.createRepository(
-                    filter: .reactionsFor(chatId: chatId.rawRepresentation),
-                    sortDescriptors: [],
-                    mapper: AnyCoreDataMapper(ChatMessageReactionMapper())
-                )
-            )
-        )
-
         let engineFactory: ChatEngineFactoryProtocol = ChatEngineFactory(flowState: flowState)
         let chatEngine: any ChatEngineProtocol
         do {
@@ -154,7 +143,6 @@ enum ChatViewFactory {
         return ChatInteractor(
             chatId: chatId,
             engine: chatEngine,
-            reactionRepository: reactionRepository,
             reclaimCoinsService: flowState.coinageService.reclaimCoinsService,
             foregroundVisibilityReporter: flowState.foregroundVisibilityReporter,
             notificationsCleaner: flowState.notificationsCleaner
