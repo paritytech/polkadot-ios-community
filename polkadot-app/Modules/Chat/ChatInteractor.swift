@@ -2,6 +2,7 @@ import Coinage
 import UIKit
 import os
 import Operation_iOS
+import StructuredConcurrency
 import SubstrateSdk
 import Foundation_iOS
 
@@ -18,6 +19,8 @@ final class ChatInteractor {
     private var messagesTask: Task<Void, Never>?
     private var metadataTask: Task<Void, Never>?
     private var footerTask: Task<Void, Never>?
+    /// Toggles run one at a time and read the stored row, so fast taps never read a stale aggregate.
+    private let reactionToggleQueue = SerialOperationQueue()
     private let state = ChatInteractorState()
     private let feedPolicy = OSAllocatedUnfairLock(initialState: ChatFeedPolicy())
     private let isPeerLeft = OSAllocatedUnfairLock(initialState: false)
@@ -234,34 +237,38 @@ extension ChatInteractor: ChatInteractorInputProtocol {
     }
 
     func toggleReaction(messageId: String, emoji: String) {
-        Task {
-            do {
-                let userOrigin = Chat.LocalMessage.Origin.user
-
-                let ownReactions = await state.message(withId: messageId)?.reactions
-                    .filter { userOrigin == $0.origin } ?? []
-
-                let hasReaction = ownReactions.contains(where: {
-                    $0.emoji == emoji
-                })
-
-                if hasReaction {
-                    try await removeOwnReactions(ownReactions)
-                } else {
-                    try await updateReactions(
-                        from: ownReactions,
-                        to: .init(
-                            messageId: messageId,
-                            emoji: emoji,
-                            origin: userOrigin,
-                            chatId: chatId,
-                            timestamp: Date().toChatTimestamp()
-                        )
-                    )
-                }
-            } catch {
-                logger.error("\(error)")
+        Task { [weak self] in
+            await self?.reactionToggleQueue.run { [weak self] in
+                await self?.performReactionToggle(messageId: messageId, emoji: emoji)
             }
+        }
+    }
+
+    private func performReactionToggle(messageId: String, emoji: String) async {
+        do {
+            let userOrigin = Chat.LocalMessage.Origin.user
+
+            let ownReactions = try await engine.storedMessage(withId: messageId)?.reactions
+                .filter { userOrigin == $0.origin } ?? []
+
+            let hasReaction = ownReactions.contains { $0.emoji == emoji }
+
+            if hasReaction {
+                try await removeOwnReactions(ownReactions)
+            } else {
+                try await updateReactions(
+                    from: ownReactions,
+                    to: .init(
+                        messageId: messageId,
+                        emoji: emoji,
+                        origin: userOrigin,
+                        chatId: chatId,
+                        timestamp: Date().toChatTimestamp()
+                    )
+                )
+            }
+        } catch {
+            logger.error("\(error)")
         }
     }
 
