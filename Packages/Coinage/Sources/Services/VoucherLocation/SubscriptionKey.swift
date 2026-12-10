@@ -1,14 +1,8 @@
 import Foundation
 import SubstrateSdk
 
-/// Identifies one storage key in the location pipeline's batch subscription.
-///
-/// Member rows are per voucher and keyed by the voucher's public key, which is what the storage key
-/// itself is built from; the service maps it back to the voucher. Ring state is per *ring*: several
-/// vouchers commonly share one, and subscribing per voucher would ask the node for the same key
-/// repeatedly. The ring cases are therefore keyed by ``RecyclerKey`` so one request serves every
-/// voucher in that ring. The alias row is per voucher again, keyed by derivation index because the
-/// alias is derived from the voucher's secret rather than being its member key.
+/// Ring state is keyed per ring so vouchers sharing one collapse into a single request; the alias row
+/// is keyed by derivation index because the alias is derived from the voucher's secret, not its member key.
 enum SubscriptionKey: Hashable {
     case member(publicKey: PublicKey)
     case ringStatus(recycler: RecyclerKey)

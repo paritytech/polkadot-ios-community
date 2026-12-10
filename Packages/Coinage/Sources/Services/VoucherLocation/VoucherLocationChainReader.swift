@@ -6,8 +6,7 @@ import SubstrateStorageSubscription
 import StructuredConcurrency
 import Individuality
 
-/// The chain reads the location pipeline makes, behind one seam so the pipeline can be driven from a
-/// test without runtime metadata.
+/// One seam for the pipeline's chain reads, so a test can drive it without runtime metadata.
 protocol VoucherLocationChainReading: Sendable {
     func ringKeysPageSize() async throws -> Int
     func subscribe(_ requests: [BatchStorageSubscriptionRequest]) -> AnyAsyncSequence<MemberStatusResult>

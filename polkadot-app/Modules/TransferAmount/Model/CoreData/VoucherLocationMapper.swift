@@ -38,8 +38,7 @@ extension VoucherLocationMapper: CoreDataMapperProtocol {
             throw MappingError.missingVoucher
         }
 
-        // An unloaded verdict is reversible, so the ring columns it would otherwise clear are kept: a
-        // fork that retracts it writes the same ring back and finds the inclusion time and ceiling intact.
+        // An unloaded verdict is reversible, so the ring columns are kept for the retraction to find.
         guard case .unloaded = model.remoteState else {
             populateLocation(entity: entity, from: model)
             return

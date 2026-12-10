@@ -4,11 +4,7 @@ import SubstrateStorageSubscription
 import SubstrateSdkExt
 import Individuality
 
-/// The storage requests behind each phase of the location pipeline.
 extension VoucherLocationService {
-    /// Subscribes to `Members[identifier][voucherPubKey]` for every tracked voucher — including those
-    /// already in a recycler, so a ring that keeps filling refreshes the voucher's position and member
-    /// count. Detects Onboarding -> Included transitions and in-ring member growth.
     func memberRequests(_ vouchers: [Voucher]) throws -> [BatchStorageSubscriptionRequest] {
         vouchers.map { voucher in
             let publicKey = voucher.publicKey
@@ -30,8 +26,6 @@ extension VoucherLocationService {
         }
     }
 
-    /// The second-phase batch: the two readings per distinct ring, however many vouchers share it, plus
-    /// one alias row per placed voucher that has an alias to read.
     func ringRequests(
         for recyclers: [CoinageKeyIndex: RecyclerKey],
         aliases: [CoinageKeyIndex: Data]
@@ -68,9 +62,8 @@ extension VoucherLocationService {
         }
     }
 
-    /// Subscribes to `RecyclersUnloadedCount` per ring. A plain map whose single key is a tuple, so
-    /// it goes through `MapSubscriptionRequest` rather than the n-map path used for
-    /// `RecyclerAliasStates`.
+    /// `RecyclersUnloadedCount` is a plain map whose single key is a tuple, hence `MapSubscriptionRequest`
+    /// rather than the n-map path `RecyclerAliasStates` takes.
     func unloadedCountRequests(for rings: Set<RecyclerKey>) -> [BatchStorageSubscriptionRequest] {
         rings.map { ring in
             let key = RecyclerUnloadedCountKey(
@@ -92,8 +85,7 @@ extension VoucherLocationService {
         }
     }
 
-    /// Subscribes to `RecyclerAliasStates` per placed voucher. The key carries the ring index, which is
-    /// why the alias can only be read once the position is known.
+    /// The alias key carries the ring index, so an alias can only be read once the position is known.
     func aliasRequests(
         for recyclers: [CoinageKeyIndex: RecyclerKey],
         aliases: [CoinageKeyIndex: Data]

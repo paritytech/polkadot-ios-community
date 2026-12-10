@@ -41,19 +41,17 @@ extension TrackedVoucher {
         isSelectable || isOnboarding || isMinting
     }
 
-    /// Whether the location service should keep this voucher subscribed on-chain. A ring keeps
-    /// filling after a voucher lands in it, so an in-recycler voucher stays tracked to refresh its
-    /// member count — until it is spent (`isConsumed`) or its mint provably failed. An `.unloaded`
-    /// voucher stays tracked too, so a fork that retracts the alias can bring it back.
+    /// A ring keeps filling after a voucher lands in it, so an in-recycler voucher stays tracked for its
+    /// member count; an `.unloaded` one stays tracked so a fork that retracts the alias can bring it back.
     var shouldTrackOnchain: Bool {
         !state.isConsumed && !state.isMintingFailed || voucher.remoteState != .unlocated
     }
 
-    /// Whether the location service may judge this voucher spent from its recycler alias. A voucher a
-    /// live local entry is unloading is the durability engine's to judge: a self-inflicted `.unloaded`
-    /// during a reorg window would read to its rebuild as "redeemed by someone else".
+    /// A voucher a local entry spends is the durability engine's to judge: a self-inflicted `.unloaded`
+    /// would read to the entry's rebuild as "redeemed by someone else", and once the entry settled the
+    /// verdict is already known locally.
     var isAliasEligible: Bool {
-        !state.isInUse
+        !state.isInUse && !state.isConsumed
     }
 }
 

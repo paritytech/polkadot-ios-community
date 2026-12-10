@@ -39,8 +39,7 @@ extension VoucherMapper: CoreDataMapperProtocol {
                 nil
             }
 
-        // Raw 3 wins over a ring the row may still hold: an unloaded write keeps the ring columns so a
-        // retraction can restore them, but the voucher is spent until then.
+        // Raw 3 wins over the ring columns an unloaded write leaves in place for a retraction.
         let state: Voucher.OnChainState =
             if entity.onChainState == 3 {
                 .unloaded

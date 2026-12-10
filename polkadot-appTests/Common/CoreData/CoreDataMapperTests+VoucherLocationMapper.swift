@@ -231,8 +231,6 @@ extension CoreDataMapperTests {
             #expect(afterConfirmation == original.adjusting(state: confirmed.remoteState))
         }
 
-        /// An unload seen on chain can be retracted by a fork, so the write keeps the ring the voucher
-        /// sat in: the retraction then finds its inclusion time and frozen ceiling where it left them.
         @Test("an unloaded verdict hides the ring without clearing it, and a retraction restores it")
         func unloadedKeepsRingColumnsForRetraction() async throws {
             let entered = Date(timeIntervalSince1970: 5_000)

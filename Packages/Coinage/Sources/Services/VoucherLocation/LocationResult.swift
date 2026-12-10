@@ -9,21 +9,18 @@ struct MemberStatusResult: BatchStorageSubscriptionResult {
         let ringPosition: MembersPallet.RingPosition?
     }
 
-    /// Ring state is shared, so these arrive per ring rather than per voucher.
     struct RingStatusUpdate {
         let recycler: RecyclerKey
         let ringKeysStatus: MembersPallet.RingKeysStatus?
     }
 
-    /// `RecyclersUnloadedCount` for a ring. The entry is an `OptionQuery` populated only as aliases
-    /// are unloaded, so an absent reading means "none yet", not "unknown".
+    /// The entry is created on the first unload, so an absent reading means "none yet", not "unknown".
     struct UnloadedCountUpdate {
         let recycler: RecyclerKey
         let unloadedCount: UInt32?
     }
 
-    /// `RecyclerAliasStates` for one voucher. Absent means no alias row, which is how an unspent voucher
-    /// reads; only `.unloaded` proves a spend.
+    /// An unspent voucher has no alias row, so absent reads as unspent; only `.unloaded` proves a spend.
     struct AliasUpdate {
         let index: CoinageKeyIndex
         let aliasState: CoinagePallet.AliasState?

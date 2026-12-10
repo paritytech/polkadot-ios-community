@@ -3,8 +3,6 @@ import SubstrateSdk
 import SubstrateStorageQuery
 import Individuality
 
-/// Storage key of `Coinage.RecyclerAliasStates`: an n-map keyed by instance, denomination, ring index and
-/// the voucher's recycler alias. Shared by the one-shot query and the live location subscription.
 struct RecyclerAliasStateKey: NMapKeyStorageKeyProtocol {
     let instanceId: CoinageInstanceId
     let exponent: Int16
