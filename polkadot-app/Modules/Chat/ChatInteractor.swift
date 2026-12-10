@@ -7,6 +7,11 @@ import SubstrateSdk
 import Foundation_iOS
 
 final class ChatInteractor {
+    private struct ReactionToggle: Sendable {
+        let messageId: String
+        let emoji: String
+    }
+
     weak var presenter: ChatInteractorOutputProtocol?
 
     private let chatId: Chat.Id
@@ -19,8 +24,8 @@ final class ChatInteractor {
     private var messagesTask: Task<Void, Never>?
     private var metadataTask: Task<Void, Never>?
     private var footerTask: Task<Void, Never>?
-    /// Toggles run one at a time and read the stored row, so fast taps never read a stale aggregate.
-    private let reactionToggleQueue = SerialOperationQueue()
+    /// Taps are queued in tap order and run one at a time, each reading the row the previous one stored.
+    private let reactionToggles = CommandQueue<ReactionToggle>()
     private let state = ChatInteractorState()
     private let feedPolicy = OSAllocatedUnfairLock(initialState: ChatFeedPolicy())
     private let isPeerLeft = OSAllocatedUnfairLock(initialState: false)
@@ -47,12 +52,16 @@ final class ChatInteractor {
         self.logger = logger
         self.foregroundVisibilityReporter = foregroundVisibilityReporter
         self.notificationsCleaner = notificationsCleaner
+        reactionToggles.start { [weak self] toggle in
+            await self?.performReactionToggle(messageId: toggle.messageId, emoji: toggle.emoji)
+        }
     }
 
     deinit {
         messagesTask?.cancel()
         metadataTask?.cancel()
         footerTask?.cancel()
+        reactionToggles.stop()
     }
 }
 
@@ -237,11 +246,7 @@ extension ChatInteractor: ChatInteractorInputProtocol {
     }
 
     func toggleReaction(messageId: String, emoji: String) {
-        Task { [weak self] in
-            await self?.reactionToggleQueue.run { [weak self] in
-                await self?.performReactionToggle(messageId: messageId, emoji: emoji)
-            }
-        }
+        reactionToggles.submit(ReactionToggle(messageId: messageId, emoji: emoji))
     }
 
     private func performReactionToggle(messageId: String, emoji: String) async {
