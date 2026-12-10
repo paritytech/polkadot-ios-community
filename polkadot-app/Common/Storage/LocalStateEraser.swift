@@ -19,9 +19,7 @@ final class LocalStateEraser: LocalStateErasing {
         .backendSessionId,
         .nextSyncUpdateId,
         .deviceTransferCheckpoint,
-        .deviceTransferCheckpointSender,
-        .fiatOnrampSessionIds,
-        .fiatOnrampTrackedTransactionIds
+        .deviceTransferCheckpointSender
     ]
 
     private let settingsManager: SettingsManagerProtocol

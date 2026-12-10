@@ -463,6 +463,7 @@ private extension DeviceSyncChatStateTests {
             coinageStateApplier: EmptyCoinageStateApplier(),
             flow: MockDevicePeerConnectionFlow(startResult: .success(())),
             contactsStorageService: ContactsLocalStorageService(storageFacade: receiver, logger: MockLogger()),
+            notificationsCleaner: StubPushNotificationsCleaner(),
             storageFacade: receiver,
             peerLogger: MockLogger()
         )

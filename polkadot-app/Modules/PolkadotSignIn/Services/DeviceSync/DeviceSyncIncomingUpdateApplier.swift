@@ -23,6 +23,7 @@ final class DeviceSyncIncomingUpdateApplier {
     private let chatRepositoryFactory: ChatRepositoryMaking
     private let messageRepositoryFactory: ChatMessageRepositoryMaking
     private let removedChatRepositoryFactory: RemovedChatRepositoryMaking
+    private let notificationsCleaner: PushNotificationsCleaning
     private let chatAcceptedApplier: DeviceSyncChatAcceptedApplier
     private let chatStateApplier: DeviceSyncChatStateApplying
     private let coinageStateApplier: DeviceSyncCoinageStateApplying
@@ -41,6 +42,7 @@ final class DeviceSyncIncomingUpdateApplier {
         coinageStateApplier: DeviceSyncCoinageStateApplying,
         flow: any DevicePeerConnectionFlowing,
         contactsStorageService: ContactsLocalStorageServicing = ContactsLocalStorageService(),
+        notificationsCleaner: PushNotificationsCleaning,
         storageFacade: StorageFacadeProtocol = UserDataStorageFacade.shared,
         skippedEntityDiagnostic: IssueDiagnostic = NoopIssueDiagnostic(),
         tldProvider: DotNsTldProviding = DotNsTldProviderFacade.shared,
@@ -54,6 +56,7 @@ final class DeviceSyncIncomingUpdateApplier {
         self.removedChatRepositoryFactory = removedChatRepositoryFactory
         self.chatStateApplier = chatStateApplier
         self.coinageStateApplier = coinageStateApplier
+        self.notificationsCleaner = notificationsCleaner
         self.flow = flow
         self.skippedEntityDiagnostic = skippedEntityDiagnostic
         self.tldProvider = tldProvider
@@ -250,6 +253,8 @@ private extension DeviceSyncIncomingUpdateApplier {
         }
         let tombstoneOperation = removedChatRepository.saveOperation({ tombstones }, { [] })
         try await tombstoneOperation.asyncExecute()
+
+        await notificationsCleaner.cleanNotifications(from: Set(tombstones.map(\.accountId)))
 
         peerLogger.debug("Removed \(identifiersToRemove.count) contact(s) from sync")
     }

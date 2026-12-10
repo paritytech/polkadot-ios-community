@@ -9,6 +9,7 @@ struct DeviceTransferClientDependencies {
     let chatStateApplier: DeviceSyncChatStateApplying
     let coinageStateApplier: DeviceSyncCoinageStateApplying
     let contactsStorageService: ContactsLocalStorageServicing
+    let notificationsCleaner: PushNotificationsCleaning
     let checkpointStore: DeviceTransferCheckpointStoring
     let retryStrategy: any DeviceTransferRetryUpdateStrategyProtocol
     let deviceKeyManager: DeviceEncryptionKeyManaging
@@ -108,6 +109,7 @@ private extension DeviceTransferClientFactory {
             coinageStateApplier: dependencies.coinageStateApplier,
             flow: flow,
             contactsStorageService: dependencies.contactsStorageService,
+            notificationsCleaner: dependencies.notificationsCleaner,
             storageFacade: facade,
             skippedEntityDiagnostic: dependencies.issueDiagnostics.entitySkipped,
             peerLogger: dependencies.logger

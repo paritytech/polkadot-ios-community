@@ -34,7 +34,6 @@ extension ServiceCoordinator {
         productWorkerFacade.setup()
         chatExtensionsRegistry.discover()
         chatRequestCoordinator.setup()
-        fiatOnrampTrackingService.setup()
         attachmentUploadService.setup()
         attachmentDownloadService.setup()
         notificationBadgeSyncService.setup()
@@ -52,7 +51,6 @@ extension ServiceCoordinator {
             // Recovering backup 1st
             await coinageTransferMonitor.setup()
             await w3sPaymentTracking.setup()
-            await depositService.setup()
         }
     }
 
@@ -65,7 +63,6 @@ extension ServiceCoordinator {
 
         chatCoordinator.throttle()
         chatRequestCoordinator.throttle()
-        fiatOnrampTrackingService.throttle()
         attachmentUploadService.throttle()
         attachmentDownloadService.throttle()
         notificationBadgeSyncService.throttle()
@@ -80,7 +77,6 @@ extension ServiceCoordinator {
             await coinageTransferMonitor.throttle()
             await w3sPaymentTracking.throttle()
             await signInHostCoordinator.throttle()
-            await depositService.throttle()
         }
     }
 

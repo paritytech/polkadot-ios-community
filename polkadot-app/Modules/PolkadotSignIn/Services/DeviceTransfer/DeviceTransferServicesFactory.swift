@@ -175,6 +175,7 @@ private extension DeviceTransferServicesFactory {
                 logger: logger
             ),
             contactsStorageService: ContactsLocalStorageService(),
+            notificationsCleaner: PushNotificationsCleaner(storageFacade: facade),
             checkpointStore: DeviceTransferCheckpointStore(),
             retryStrategy: DeviceTransferRetryUpdateStrategy(),
             deviceKeyManager: DeviceEncryptionKeyManager.shared,

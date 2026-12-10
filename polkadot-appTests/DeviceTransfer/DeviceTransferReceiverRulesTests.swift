@@ -272,6 +272,7 @@ private extension DeviceTransferReceiverRulesTests {
             flow: flow,
             contactsStorageService: contacts
                 ?? ContactsLocalStorageService(storageFacade: world.facade, logger: MockLogger()),
+            notificationsCleaner: StubPushNotificationsCleaner(),
             storageFacade: world.facade,
             skippedEntityDiagnostic: diagnostic,
             tldProvider: StubDotNsTldProvider(tld: "dot"),

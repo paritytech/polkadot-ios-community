@@ -1,92 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ ≈ %@" : {
-      "comment" : "A value showing the exchange rate between two currencies. The first argument is the first currency code. The second argument is the second currency code.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ ≈ %2$@"
-          }
-        }
-      }
-    },
-    "payments.setup.notice.dismiss" : {
-      "comment" : "Accessibility label of the close button on the payments setup notice",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dismiss"
-          }
-        }
-      }
-    },
-    "payments.setup.notice.message" : {
-      "comment" : "Notice at the top of the app while a payment waits for the installation's on-chain backup to complete",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We're still setting up payments. You can keep using them, but they'll take longer to settle until setup is finished."
-          }
-        }
-      }
-    },
-    "settings.cell.payments.backup" : {
-      "comment" : "Settings row showing the installation's on-chain backup status",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Payments Backup"
-          }
-        }
-      }
-    },
-    "settings.payments.backup.status.completed" : {
-      "comment" : "Payments backup status once the registration is final",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completed"
-          }
-        }
-      }
-    },
-    "settings.payments.backup.status.delayed" : {
-      "comment" : "Payments backup status when the registration did not land in the expected time",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delayed"
-          }
-        }
-      }
-    },
-    "settings.payments.backup.status.registering" : {
-      "comment" : "Payments backup status while the registration is being submitted",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Progress"
-          }
-        }
-      }
-    },
-    "≈ %@" : {
-      "comment" : "A label displaying the fee amount."
-    },
     "account.create.option.manual" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1877,204 +1791,6 @@
         }
       }
     },
-    "deposit.copy.action" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy Address"
-          }
-        }
-      }
-    },
-    "deposit.description" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send %@ on %@ to your wallet address below."
-          }
-        }
-      }
-    },
-    "deposit.dismiss.message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "If any funds are still pending, closing this screen could mean losing them"
-          }
-        }
-      }
-    },
-    "deposit.dismiss.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Are you finished?"
-          }
-        }
-      }
-    },
-    "deposit.fee.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fee"
-          }
-        }
-      }
-    },
-    "deposit.fund.from" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fund from"
-          }
-        }
-      }
-    },
-    "deposit.minimum.amount" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send %@ or more"
-          }
-        }
-      }
-    },
-    "deposit.network.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Network"
-          }
-        }
-      }
-    },
-    "deposit.rate.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rate"
-          }
-        }
-      }
-    },
-    "deposit.to.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To"
-          }
-        }
-      }
-    },
-    "deposit.transaction.complete" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complete"
-          }
-        }
-      }
-    },
-    "deposit.transaction.funding.complete" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funding complete"
-          }
-        }
-      }
-    },
-    "deposit.transaction.funding.incomplete" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funding incomplete"
-          }
-        }
-      }
-    },
-    "deposit.transaction.funding.pending" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funding in progress"
-          }
-        }
-      }
-    },
-    "deposit.transaction.incomplete" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incomplete"
-          }
-        }
-      }
-    },
-    "deposit.transaction.pending" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pending"
-          }
-        }
-      }
-    },
-    "deposit.transaction.pending.info" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep the app open until this finishes, or you may lose funds."
-          }
-        }
-      }
-    },
-    "deposit.transaction.success.info" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funding is complete. Check your balance and start spending in the Polkadot app."
-          }
-        }
-      }
-    },
     "deviceTransfer.activation.failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2115,204 +1831,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fee"
-          }
-        }
-      }
-    },
-    "fiat.onramp.amount.maximum" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maximum amount is %@"
-          }
-        }
-      }
-    },
-    "fiat.onramp.amount.minimum" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minimum amount is %@"
-          }
-        }
-      }
-    },
-    "fiat.onramp.amount.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter Amount"
-          }
-        }
-      }
-    },
-    "fiat.onramp.browser.alert.cancel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Go back"
-          }
-        }
-      }
-    },
-    "fiat.onramp.browser.alert.confirm" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue"
-          }
-        }
-      }
-    },
-    "fiat.onramp.browser.alert.message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To continue funding, you will be redirected from the Polkadot App to %@"
-          }
-        }
-      }
-    },
-    "fiat.onramp.browser.alert.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue In browser?"
-          }
-        }
-      }
-    },
-    "fiat.onramp.continue.button" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue"
-          }
-        }
-      }
-    },
-    "fiat.onramp.credit.card.label" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Credit card"
-          }
-        }
-      }
-    },
-    "fiat.onramp.disclaimer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "By continuing, you’ll purchase DOT on Mercuryo.com.\nAfter completing the purchase, your funds will be automatically converted to digital dollars"
-          }
-        }
-      }
-    },
-    "fiat.onramp.payment.methods.empty" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No payment methods available."
-          }
-        }
-      }
-    },
-    "fiat.onramp.payment.methods.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pay with"
-          }
-        }
-      }
-    },
-    "fiat.onramp.providers.empty" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No providers available."
-          }
-        }
-      }
-    },
-    "fiat.onramp.providers.refresh" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New quote: %@"
-          }
-        }
-      }
-    },
-    "fiat.onramp.providers.refreshing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refreshing..."
-          }
-        }
-      }
-    },
-    "fiat.onramp.providers.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select provider"
-          }
-        }
-      }
-    },
-    "fiat.onramp.web.warning.message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To continue the purchase you will\nbe redirected from Polkadot App\nto %@"
-          }
-        }
-      }
-    },
-    "fiat.onramp.web.warning.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue\nin browser?"
           }
         }
       }
@@ -2679,6 +2197,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Other options"
+          }
+        }
+      }
+    },
+    "payments.setup.notice.dismiss" : {
+      "comment" : "Accessibility label of the close button on the payments setup notice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
+    "payments.setup.notice.message" : {
+      "comment" : "Notice at the top of the app while a payment waits for the installation's on-chain backup to complete",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We're still setting up payments. You can keep using them, but they'll take longer to settle until setup is finished."
           }
         }
       }
@@ -3124,17 +2666,6 @@
         }
       }
     },
-    "select.currency.main.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fund Digital Dollar"
-          }
-        }
-      }
-    },
     "settings.cell.apps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3234,6 +2765,18 @@
         }
       }
     },
+    "settings.cell.payments.backup" : {
+      "comment" : "Settings row showing the installation's on-chain backup status",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payments Backup"
+          }
+        }
+      }
+    },
     "settings.cell.privacy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3285,6 +2828,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
+          }
+        }
+      }
+    },
+    "settings.payments.backup.status.completed" : {
+      "comment" : "Payments backup status once the registration is final",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        }
+      }
+    },
+    "settings.payments.backup.status.delayed" : {
+      "comment" : "Payments backup status when the registration did not land in the expected time",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delayed"
+          }
+        }
+      }
+    },
+    "settings.payments.backup.status.registering" : {
+      "comment" : "Payments backup status while the registration is being submitted",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Progress"
           }
         }
       }

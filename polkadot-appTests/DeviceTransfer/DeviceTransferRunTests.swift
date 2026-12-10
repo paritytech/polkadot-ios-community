@@ -503,6 +503,7 @@ private extension DeviceTransferRunTests {
             coinageStateApplier: coinageStateApplier,
             flow: flow,
             contactsStorageService: ContactsLocalStorageService(storageFacade: facade, logger: MockLogger()),
+            notificationsCleaner: StubPushNotificationsCleaner(),
             storageFacade: facade,
             tldProvider: StubDotNsTldProvider(tld: "dot"),
             peerLogger: MockLogger()

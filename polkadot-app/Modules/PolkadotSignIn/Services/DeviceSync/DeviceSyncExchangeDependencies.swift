@@ -20,6 +20,7 @@ struct DeviceSyncExchangeDependencies {
     /// Own identities whose chats are synced to other devices.
     let ownSignKeyIds: Set<String>
     let contactsStorageService: ContactsLocalStorageServicing
+    let notificationsCleaner: PushNotificationsCleaning
     let storageFacade: StorageFacadeProtocol
     let updateIdProvider: DeviceSyncUpdateIdProviding
     let chatStateCollector: DeviceSyncChatStateCollecting
@@ -46,6 +47,7 @@ extension DeviceSyncExchangeDependencies {
             coinageStateApplier: coinageStateApplier,
             flow: flow,
             contactsStorageService: contactsStorageService,
+            notificationsCleaner: notificationsCleaner,
             storageFacade: storageFacade,
             peerLogger: peerLogger
         )

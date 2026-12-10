@@ -2,7 +2,6 @@ import Foundation
 import BackgroundExecution
 import Keystore_iOS
 import Operation_iOS
-import AssetExchange
 import NovaCrypto
 import CommonService
 import ExtrinsicService
@@ -20,10 +19,6 @@ import ChainRegistry
 import StructuredConcurrency
 
 protocol ServiceCoordinatorProtocol: DashboardServicesCoordinating {
-    var depositService: DepositServiceProtocol { get }
-    var fiatOnrampService: FiatOnrampServicing { get }
-    var fiatOnrampTrackingService: FiatOnrampTrackingServiceProtocol { get }
-    var fiatOnrampStorage: FiatOnrampStoring { get }
     var polkadotHandshakeService: PolkadotHandshakeServicing { get }
     var chatExtensionsRegistry: ChatExtensionsRegistering { get }
     var signInHostCoordinator: MessageExchangeSignInHostCoordinating { get }
@@ -47,10 +42,6 @@ protocol ServiceCoordinatorProtocol: DashboardServicesCoordinating {
 
 final class ServiceCoordinator {
     let chatCoordinator: MessageExchangeChatCoordinating
-    let depositService: DepositServiceProtocol
-    let fiatOnrampService: FiatOnrampServicing
-    let fiatOnrampTrackingService: FiatOnrampTrackingServiceProtocol
-    let fiatOnrampStorage: FiatOnrampStoring
     let polkadotHandshakeService: PolkadotHandshakeServicing
     let signInHostCoordinator: MessageExchangeSignInHostCoordinating
     let chatExtensionsRegistry: ChatExtensionsRegistering
@@ -96,10 +87,6 @@ final class ServiceCoordinator {
 
     init(
         chatCoordinator: MessageExchangeChatCoordinating,
-        depositService: DepositServiceProtocol,
-        fiatOnrampService: FiatOnrampServicing,
-        fiatOnrampTrackingService: FiatOnrampTrackingServiceProtocol,
-        fiatOnrampStorage: FiatOnrampStoring,
         polkadotHandshakeService: PolkadotHandshakeServicing,
         signInHostCoordinator: MessageExchangeSignInHostCoordinating,
         chatExtensionsRegistry: ChatExtensionsRegistering,
@@ -132,10 +119,6 @@ final class ServiceCoordinator {
         logger: LoggerProtocol
     ) {
         self.chatCoordinator = chatCoordinator
-        self.depositService = depositService
-        self.fiatOnrampService = fiatOnrampService
-        self.fiatOnrampTrackingService = fiatOnrampTrackingService
-        self.fiatOnrampStorage = fiatOnrampStorage
         self.polkadotHandshakeService = polkadotHandshakeService
         self.signInHostCoordinator = signInHostCoordinator
         self.chatExtensionsRegistry = chatExtensionsRegistry
@@ -178,10 +161,7 @@ extension ServiceCoordinator {
 
         // The dashboard is only reachable after onboarding cached the TLD, so built-in accounts
         // resolve synchronously here.
-        guard
-            let mainWallet = try? walletRepo.main(),
-            let depositWallet = try? walletRepo.depositWallet()
-        else {
+        guard let mainWallet = try? walletRepo.main() else {
             return nil
         }
 
@@ -263,11 +243,6 @@ extension ServiceCoordinator {
             let coinageServices = createCoinageServices(
                 allowanceManager: allowanceManagerFacade.smartContractManager
             ),
-            let depositService = createDepositService(
-                walletToFund: depositWallet,
-                walletToDeposit: depositWallet,
-                coinageService: coinageServices.coinageService
-            ),
             let mainChatEncryptorFactory = try? ChatEncryptionManager().makeEncryptorFactory(
                 ownEncryptionKeyId: Chat.Contact.Own.main().encryptionKeyId
             ),
@@ -317,16 +292,6 @@ extension ServiceCoordinator {
         // Registered so the SPA screen, opened outside this assembly, resolves the
         // same facade.
         RootDependencyLocator.setDependency(productWorkerFacade)
-
-        let fiatOnrampConfiguration = MeldFiatOnrampConfiguration.prod
-        let fiatOnrampStorage = FiatOnrampStorage()
-        let fiatOnrampService = MeldFiatOnrampService(configuration: fiatOnrampConfiguration)
-        let fiatOnrampTrackingService = FiatOnrampTrackingServicing(
-            depositService: depositService,
-            fiatOnrampService: fiatOnrampService,
-            fiatOnrampStorage: fiatOnrampStorage,
-            clock: ContinuousClock()
-        )
 
         let callCoordinator = RealCallCoordinator(
             presentationManager: ChatChatCallPresentationManager(logger: logger),
@@ -385,10 +350,6 @@ extension ServiceCoordinator {
 
         return ServiceCoordinator(
             chatCoordinator: chatCoordinator,
-            depositService: depositService,
-            fiatOnrampService: fiatOnrampService,
-            fiatOnrampTrackingService: fiatOnrampTrackingService,
-            fiatOnrampStorage: fiatOnrampStorage,
             polkadotHandshakeService: PolkadotHandshakeService(
                 rootWallet: DynamicDerivedWallet(derivationPath: nil),
                 identityWallet: mainWallet,
@@ -479,7 +440,7 @@ private extension ServiceCoordinator {
         ChatRequestServiceFactory(
             remoteContactResolver: CompoundRemoteContactResolver(
                 resolvers: [
-                    remoteAccountOperation(chatChainId: AppConfig.Chains.usernameChain)
+                    remoteAccountOperation(chatChainId: AppConfig.Chains.assethubChain)
                 ],
                 logger: Logger.shared
             ),
@@ -524,54 +485,6 @@ private extension ServiceCoordinator {
 }
 
 private extension ServiceCoordinator {
-    static func createDepositService(
-        walletToFund: WalletManaging,
-        walletToDeposit: WalletManaging,
-        coinageService: CoinageServicing
-    ) -> DepositServiceProtocol? {
-        let logger: LoggerProtocol = Logger.shared
-
-        guard
-            let accountToFund = try? walletToFund.getMultiSigner().getAccountId() else {
-            logger.error("Missing or invalid public key id")
-            return nil
-        }
-
-        let stateMediatory = AssetsExchangeStateMediator()
-        let priceStore = AssetExchangePriceStore(
-            priceLocalSubscriptionFactory: PriceProviderFactory.shared,
-            chainRegistry: ChainRegistryFacade.sharedRegistry,
-            logger: logger
-        )
-
-        let assetExchangeFactory = AssetExchangeServiceFactory(
-            depositWallet: walletToDeposit,
-            accountToFund: accountToFund,
-            fundedAssetId: AppConfig.Assets.fundedAsset,
-            hydrationChainId: AppConfig.Chains.swappingChain,
-            ahChainId: AppConfig.Chains.fundingChain,
-            usdtChainId: AppConfig.Chains.usdtChain,
-            feePercentageBuffer: DepositServiceConstants.feeBufferPercentage,
-            chainRegistry: ChainRegistryFacade.sharedRegistry,
-            storageFacade: SubstrateDataStorageFacade.shared,
-            exchangesStateMediator: stateMediatory,
-            priceStore: priceStore,
-            configManager: FirebaseFacade.shared,
-            operationQueue: OperationManagerFacade.sharedDefaultQueue,
-            logger: logger
-        )
-
-        return try? DepositService(
-            assetExchangeFactory: assetExchangeFactory,
-            chainRegistry: ChainRegistryFacade.sharedRegistry,
-            priceStore: priceStore,
-            balanceTrackingFactory: BalanceTrackingFactory(),
-            coinageService: coinageService,
-            operationQueue: OperationManagerFacade.sharedDefaultQueue,
-            logger: logger
-        )
-    }
-
     private static func createBlockInfoProviders() -> [ChainConnectionTarget: BlockInfoProviding] {
         ChainConnectionTarget.allCases
             .reduce(into: [ChainConnectionTarget: BlockInfoProviding]()) { accumulator, target in
