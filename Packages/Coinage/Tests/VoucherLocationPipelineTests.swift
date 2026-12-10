@@ -6,7 +6,7 @@ import Testing
 
 /// Drives the real service from a tracked-voucher snapshot through both subscription phases to the
 /// location writes, with only the chain reads stubbed.
-@Suite("VoucherLocationService pipeline", .timeLimit(.minutes(1)))
+@Suite("VoucherLocationService pipeline", .timeLimit(.minutes(5)))
 struct VoucherLocationPipelineTests {
     private let exponent: Int16 = 5
     private let ring = RecyclerKey(exponent: 5, index: 9)

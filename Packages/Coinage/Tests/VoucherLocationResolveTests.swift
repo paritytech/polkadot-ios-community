@@ -133,7 +133,7 @@ struct VoucherLocationResolveTests {
     @Test(
         "Any alias reading other than unloaded leaves the position to decide",
         arguments: [
-            AliasCase(alias: .defined(.locked(.init(retries: 1, until: 100))), name: "locked"),
+            AliasCase(alias: .defined(.locked), name: "locked"),
             AliasCase(alias: .defined(nil), name: "absent on chain"),
             AliasCase(alias: .undefined, name: "undelivered"),
             AliasCase(alias: nil, name: "not subscribed")
