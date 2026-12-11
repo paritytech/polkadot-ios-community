@@ -13,7 +13,7 @@ Coinage is the payment primitive for the Polkadot app — managing digital coins
 - **Coinage** (`Modules/Coinage/`) — UI for coinage operations
 
 ### Services (in ServiceCoordinator)
-- `coinageService` — coinage state management
+- `coinageService` — coinage state management; `setup(with:)` starts sync, payments, recycling and recovery, `throttle()` stops them all (`ServiceCoordinator.stopAll`: device-transfer start, last lease released) and a later `setup(with:)` resumes
 - `coinageBackupSyncService` — the wallet's "balance restored" card: visibility from the installation rows, spinner from `BackupProgress`
 
 ## Coin Model
@@ -75,7 +75,7 @@ never hides an offered balance; progress only drives the card's "Update" spinner
 after a confirmation is unconfirmed by default, so it is shown again. A received device transfer resets every previous installation's scan (`resetScans()`: cursors 0, unconfirmed) at
 finalize, so the launch pass that follows activation reads it again from index 0 — its last claims may have
 finalized after an earlier scan closed the cursor. On the old phone, Transfer counts unsettled incoming
-transfers and live coinage rows of the durability ledger and warns before continuing. A scan that could not read the chain ends the phase as `.failed`: no balance is
+transfers, live coinage rows of the durability ledger and open product worker operations, and warns before continuing. A scan that could not read the chain ends the phase as `.failed`: no balance is
 offered for acceptance, the app's recovery state is `failed`, and the next launch scans again. Recovered
 coins keep their absolute index; rows the store already holds are never overwritten. The contract address comes from remote config `account_data_store_config`.
 
