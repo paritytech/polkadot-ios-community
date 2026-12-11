@@ -30,13 +30,13 @@ extension DeviceTransferRequestWireframe: DeviceTransferRequestWireframeProtocol
     }
 
     /// Presented over the request sheet, so closing the request takes the warning with it.
-    func warnPendingPayments(
+    func warnPendingActivity(
         from view: DeviceTransferRequestViewProtocol?,
         onTransferAnyway: @escaping () -> Void,
         onDecline: @escaping () -> Void
     ) {
         let warning = DeviceTransferConfirmationViewFactory.createView(
-            viewModel: .pendingPayments,
+            viewModel: .pendingActivity,
             onConfirm: onTransferAnyway,
             onDismiss: onDecline
         )

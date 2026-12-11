@@ -16,14 +16,14 @@ protocol DeviceTransferRequestPresenterProtocol: AnyObject {
 @MainActor
 protocol DeviceTransferRequestInteractorInputProtocol: AnyObject {
     func setup()
-    func countPendingPayments()
+    func countPendingActivity()
     func decline(_ request: DeviceTransferRequest)
 }
 
 @MainActor
 protocol DeviceTransferRequestInteractorOutputProtocol: AnyObject {
     func didReceive(pendingRequest: DeviceTransferRequest?)
-    func didReceive(pendingPayments: PendingPayments)
+    func didReceive(pendingActivity: PendingCoinageActivity)
     func didDecline()
 }
 
@@ -32,8 +32,8 @@ protocol DeviceTransferRequestWireframeProtocol: AnyObject {
     func close(from view: DeviceTransferRequestViewProtocol?)
     func closeAsWithdrawn(from view: DeviceTransferRequestViewProtocol?)
     func confirm(_ request: DeviceTransferRequest, from view: DeviceTransferRequestViewProtocol?)
-    /// Shows the pending-payments warning over the request sheet; the closures answer the request.
-    func warnPendingPayments(
+    /// Shows the pending-activity warning over the request sheet; the closures answer the request.
+    func warnPendingActivity(
         from view: DeviceTransferRequestViewProtocol?,
         onTransferAnyway: @escaping () -> Void,
         onDecline: @escaping () -> Void

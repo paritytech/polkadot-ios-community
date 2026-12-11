@@ -71,20 +71,24 @@ struct DeviceTransferRequestModuleTests {
         #expect(wireframe.events == [.confirmed(request)])
     }
 
-    @Test("Pending payments show the warning; the request stays unanswered")
-    func pendingPaymentsShowWarning() async {
+    @Test(
+        "Pending payments or coin operations show the warning; the request stays unanswered",
+        arguments: [
+            PendingCoinageActivity(receiving: 1, txOperations: 0, workerOperations: 0),
+            PendingCoinageActivity(receiving: 0, txOperations: 1, workerOperations: 0),
+            PendingCoinageActivity(receiving: 0, txOperations: 0, workerOperations: 1)
+        ]
+    )
+    func pendingActivityShowsWarning(_ activity: PendingCoinageActivity) async {
         let request = makeRequest(model: "iPhone 17 Pro")
         listener.send(request)
-        let presenter = makeModule(
-            showing: request,
-            pendingPayments: .success(PendingPayments(receiving: 1, sending: 2))
-        )
+        let presenter = makeModule(showing: request, pendingActivity: .success(activity))
         presenter.setup()
 
         presenter.transfer()
         await wireframe.waitForEvents(1)
 
-        #expect(wireframe.events == [.warnedPendingPayments])
+        #expect(wireframe.events == [.warnedPendingActivity])
         #expect(coordinator.rejected.isEmpty)
     }
 
@@ -94,7 +98,7 @@ struct DeviceTransferRequestModuleTests {
         listener.send(request)
         let presenter = makeModule(
             showing: request,
-            pendingPayments: .success(PendingPayments(receiving: 1, sending: 0))
+            pendingActivity: .success(PendingCoinageActivity(receiving: 1, txOperations: 0, workerOperations: 0))
         )
         presenter.setup()
         presenter.transfer()
@@ -103,7 +107,7 @@ struct DeviceTransferRequestModuleTests {
         wireframe.transferAnyway?()
         await wireframe.waitForEvents(2)
 
-        #expect(wireframe.events == [.warnedPendingPayments, .confirmed(request)])
+        #expect(wireframe.events == [.warnedPendingActivity, .confirmed(request)])
         #expect(coordinator.rejected.isEmpty)
     }
 
@@ -113,7 +117,7 @@ struct DeviceTransferRequestModuleTests {
         listener.send(request)
         let presenter = makeModule(
             showing: request,
-            pendingPayments: .success(PendingPayments(receiving: 0, sending: 1))
+            pendingActivity: .success(PendingCoinageActivity(receiving: 0, txOperations: 1, workerOperations: 0))
         )
         presenter.setup()
         presenter.transfer()
@@ -123,7 +127,7 @@ struct DeviceTransferRequestModuleTests {
         await wireframe.waitForEvents(2)
 
         #expect(coordinator.rejected == [request])
-        #expect(wireframe.events == [.warnedPendingPayments, .closed])
+        #expect(wireframe.events == [.warnedPendingActivity, .closed])
     }
 
     @Test("A request withdrawn while the warning is up closes it with the notice")
@@ -132,7 +136,7 @@ struct DeviceTransferRequestModuleTests {
         listener.send(request)
         let presenter = makeModule(
             showing: request,
-            pendingPayments: .success(PendingPayments(receiving: 1, sending: 1))
+            pendingActivity: .success(PendingCoinageActivity(receiving: 1, txOperations: 0, workerOperations: 0))
         )
         presenter.setup()
         presenter.transfer()
@@ -141,7 +145,7 @@ struct DeviceTransferRequestModuleTests {
         listener.send(nil)
         await wireframe.waitForEvents(2)
 
-        #expect(wireframe.events == [.warnedPendingPayments, .closedAsWithdrawn])
+        #expect(wireframe.events == [.warnedPendingActivity, .closedAsWithdrawn])
         #expect(coordinator.rejected.isEmpty)
     }
 
@@ -149,7 +153,7 @@ struct DeviceTransferRequestModuleTests {
     func unreadableCountStillConfirms() async {
         let request = makeRequest(model: "iPhone 17 Pro")
         listener.send(request)
-        let presenter = makeModule(showing: request, pendingPayments: .failure(CountError.unavailable))
+        let presenter = makeModule(showing: request, pendingActivity: .failure(CountError.unavailable))
         presenter.setup()
 
         presenter.transfer()
@@ -171,12 +175,13 @@ private extension DeviceTransferRequestModuleTests {
 
     func makeModule(
         showing request: DeviceTransferRequest,
-        pendingPayments: Result<PendingPayments, Error> = .success(PendingPayments(receiving: 0, sending: 0))
+        pendingActivity: Result<PendingCoinageActivity, Error> =
+            .success(PendingCoinageActivity(receiving: 0, txOperations: 0, workerOperations: 0))
     ) -> DeviceTransferRequestPresenter {
         let interactor = DeviceTransferRequestInteractor(
             listener: listener,
             servicesFactory: FixedSenderServicesFactory(coordinator: coordinator),
-            paymentsCounter: FixedPaymentsCounter(result: pendingPayments),
+            activityCounter: FixedActivityCounter(result: pendingActivity),
             logger: MockLogger()
         )
         let presenter = DeviceTransferRequestPresenter(request: request, interactor: interactor, wireframe: wireframe)
@@ -205,10 +210,10 @@ private enum CountError: Error {
     case unavailable
 }
 
-private struct FixedPaymentsCounter: PendingPaymentsCounting {
-    let result: Result<PendingPayments, Error>
+private struct FixedActivityCounter: PendingCoinageActivityCounting {
+    let result: Result<PendingCoinageActivity, Error>
 
-    func countPendingPayments() async throws -> PendingPayments {
+    func countPendingActivity() async throws -> PendingCoinageActivity {
         try result.get()
     }
 }
@@ -277,7 +282,7 @@ private final class RequestWireframeSpy: DeviceTransferRequestWireframeProtocol 
         case closed
         case closedAsWithdrawn
         case confirmed(DeviceTransferRequest)
-        case warnedPendingPayments
+        case warnedPendingActivity
     }
 
     private let recorder = DeviceSyncTestEventRecorder<Event>()
@@ -298,14 +303,14 @@ private final class RequestWireframeSpy: DeviceTransferRequestWireframeProtocol 
         recorder.record(.confirmed(request))
     }
 
-    func warnPendingPayments(
+    func warnPendingActivity(
         from _: DeviceTransferRequestViewProtocol?,
         onTransferAnyway: @escaping () -> Void,
         onDecline: @escaping () -> Void
     ) {
         transferAnyway = onTransferAnyway
         declineFromWarning = onDecline
-        recorder.record(.warnedPendingPayments)
+        recorder.record(.warnedPendingActivity)
     }
 
     func waitForEvents(_ count: Int) async {
