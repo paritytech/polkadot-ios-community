@@ -38,6 +38,25 @@ final class DeviceTransferFinalizer: @unchecked Sendable {
 extension DeviceTransferFinalizer: DeviceTransferFinalizing {
     /// A failed publish keeps the checkpoint, so a new transfer resumes where this one ended.
     func finalize(after request: DeviceTransferRequest) async throws {
+        try await publish()
+        await markOwnRequestProcessed(request)
+        await rescanCoinage()
+        checkpointStore.clear()
+
+        logger.info("Device transfer finalized for request \(request.requestId)")
+    }
+
+    func activateWithoutTransfer() async throws {
+        try await publish()
+        await rescanCoinage()
+        checkpointStore.clear()
+
+        logger.info("Activated without a device transfer")
+    }
+}
+
+private extension DeviceTransferFinalizer {
+    func publish() async throws {
         do {
             try await installationPublisher.publishSelf(retry: settings.publishRetry)
         } catch {
@@ -48,16 +67,8 @@ extension DeviceTransferFinalizer: DeviceTransferFinalizing {
             )
             throw error
         }
-
-        await markOwnRequestProcessed(request)
-        await rescanCoinage()
-        checkpointStore.clear()
-
-        logger.info("Device transfer finalized for request \(request.requestId)")
     }
-}
 
-private extension DeviceTransferFinalizer {
     /// The old phone's coinage is read again from index 0 once this phone is active: its last claims may have
     /// finalized after an earlier scan closed the cursor. The contract lists it — coinage can't be used before the
     /// installation is backed up — so a failure here only delays the rescan to a later launch.

@@ -80,6 +80,42 @@ struct DeviceTransferFinalizerTests {
         #expect(!previous.isUserConfirmedCompletion)
     }
 
+    @Test("Activating without transfer publishes, rescans the other phone's coinage and drops the checkpoint")
+    func activationResetsScansAndCheckpoint() async throws {
+        let oldPhone = try CoinageInstallationId(value: oldPhoneId)
+        try await installations.addPrevious([oldPhone])
+        try await installations.updateCoinScanNextIndex(2_000, for: oldPhone)
+        try await installations.markInitialScanCompleted(oldPhone)
+        let publisher = ScriptedPublisher(failures: [])
+
+        try await makeFinalizer(publisher: publisher).activateWithoutTransfer()
+
+        let previous = try #require(try await installations.getPrevious().first { $0.id == oldPhone })
+        #expect(publisher.attempts == 1)
+        #expect(previous.coinScanNextIndex == 0)
+        #expect(!previous.initialScanCompleted)
+        #expect(checkpointStore.checkpoint(for: oldPhoneId) == nil)
+        #expect(try await processedStore.processedRequestIds(among: [request.requestId]).isEmpty)
+    }
+
+    @Test("A publish that keeps failing fails activation and leaves the scans and the checkpoint as they were")
+    func exhaustedPublishKeepsScans() async throws {
+        let oldPhone = try CoinageInstallationId(value: oldPhoneId)
+        try await installations.addPrevious([oldPhone])
+        try await installations.updateCoinScanNextIndex(2_000, for: oldPhone)
+        try await installations.markInitialScanCompleted(oldPhone)
+        let publisher = ScriptedPublisher(failures: Array(repeating: URLError(.timedOut), count: 3))
+
+        await #expect(throws: URLError.self) {
+            try await makeFinalizer(publisher: publisher).activateWithoutTransfer()
+        }
+
+        let previous = try #require(try await installations.getPrevious().first { $0.id == oldPhone })
+        #expect(previous.coinScanNextIndex == 2_000)
+        #expect(previous.initialScanCompleted)
+        #expect(checkpointStore.checkpoint(for: oldPhoneId) == 5_000)
+    }
+
     @Test("A publish that keeps failing fails finalize and keeps the checkpoint and the request")
     func exhaustedPublishKeepsCheckpoint() async throws {
         let publisher = ScriptedPublisher(failures: Array(repeating: URLError(.timedOut), count: 3))
