@@ -74,8 +74,9 @@ struct DeviceTransferRequestModuleTests {
     @Test(
         "Pending payments or coin operations show the warning; the request stays unanswered",
         arguments: [
-            PendingCoinageActivity(receiving: 1, operations: 0),
-            PendingCoinageActivity(receiving: 0, operations: 1)
+            PendingCoinageActivity(receiving: 1, txOperations: 0, workerOperations: 0),
+            PendingCoinageActivity(receiving: 0, txOperations: 1, workerOperations: 0),
+            PendingCoinageActivity(receiving: 0, txOperations: 0, workerOperations: 1)
         ]
     )
     func pendingActivityShowsWarning(_ activity: PendingCoinageActivity) async {
@@ -97,7 +98,7 @@ struct DeviceTransferRequestModuleTests {
         listener.send(request)
         let presenter = makeModule(
             showing: request,
-            pendingActivity: .success(PendingCoinageActivity(receiving: 1, operations: 0))
+            pendingActivity: .success(PendingCoinageActivity(receiving: 1, txOperations: 0, workerOperations: 0))
         )
         presenter.setup()
         presenter.transfer()
@@ -116,7 +117,7 @@ struct DeviceTransferRequestModuleTests {
         listener.send(request)
         let presenter = makeModule(
             showing: request,
-            pendingActivity: .success(PendingCoinageActivity(receiving: 0, operations: 1))
+            pendingActivity: .success(PendingCoinageActivity(receiving: 0, txOperations: 1, workerOperations: 0))
         )
         presenter.setup()
         presenter.transfer()
@@ -135,7 +136,7 @@ struct DeviceTransferRequestModuleTests {
         listener.send(request)
         let presenter = makeModule(
             showing: request,
-            pendingActivity: .success(PendingCoinageActivity(receiving: 1, operations: 0))
+            pendingActivity: .success(PendingCoinageActivity(receiving: 1, txOperations: 0, workerOperations: 0))
         )
         presenter.setup()
         presenter.transfer()
@@ -175,7 +176,7 @@ private extension DeviceTransferRequestModuleTests {
     func makeModule(
         showing request: DeviceTransferRequest,
         pendingActivity: Result<PendingCoinageActivity, Error> =
-            .success(PendingCoinageActivity(receiving: 0, operations: 0))
+            .success(PendingCoinageActivity(receiving: 0, txOperations: 0, workerOperations: 0))
     ) -> DeviceTransferRequestPresenter {
         let interactor = DeviceTransferRequestInteractor(
             listener: listener,

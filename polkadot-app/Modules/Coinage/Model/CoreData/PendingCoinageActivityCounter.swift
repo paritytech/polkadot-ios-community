@@ -11,9 +11,12 @@ struct PendingCoinageActivity: Equatable, Sendable {
     let receiving: Int
     /// Live rows of the durability ledger: sends, reclaims, claims, recycles, splits and unloads in flight
     /// or waiting to be built.
-    let operations: Int
+    let txOperations: Int
+    /// Keep-alive operations products hold open (GetCash across a top-up or withdrawal): the product side of a
+    /// payment has no ledger row until its first submission, and its records never travel.
+    let workerOperations: Int
 
-    var isEmpty: Bool { receiving == 0 && operations == 0 }
+    var isEmpty: Bool { receiving == 0 && txOperations == 0 && workerOperations == 0 }
 }
 
 protocol PendingCoinageActivityCounting: Sendable {
@@ -31,7 +34,8 @@ final class PendingCoinageActivityCounter: PendingCoinageActivityCounting, @unch
         try await databaseService.performRead { context in
             try PendingCoinageActivity(
                 receiving: context.count(for: Self.unsettledIncomingTransfers),
-                operations: context.count(for: Self.liveCoinageTransactions)
+                txOperations: context.count(for: Self.liveCoinageTransactions),
+                workerOperations: context.count(for: Self.openWorkerOperations)
             )
         }
     }
@@ -48,5 +52,9 @@ private extension PendingCoinageActivityCounter {
         let request = NSFetchRequest<CDDurableTx>(entityName: String(describing: CDDurableTx.self))
         request.predicate = .liveTransactions(domain: .coinage)
         return request
+    }
+
+    static var openWorkerOperations: NSFetchRequest<CDProductOperation> {
+        NSFetchRequest<CDProductOperation>(entityName: String(describing: CDProductOperation.self))
     }
 }

@@ -4,11 +4,12 @@ import Foundation
 import Testing
 @testable import polkadot_app
 
-/// The device-transfer warning reads one count over two tables: incoming transfers not settled yet and live
-/// rows of the coinage ledger. Settled transfers, settled rows and rows of another domain must not hold it back.
+/// The device-transfer warning reads one count over three tables: incoming transfers not settled yet, live rows
+/// of the coinage ledger and worker operations products hold open. Settled rows, rows of another domain and
+/// ended operations must not hold it back.
 @Suite("Pending coinage activity counter")
 struct PendingCoinageActivityCounterTests {
-    @Test("counts unsettled incoming transfers and live coinage ledger rows; settled and foreign rows are left out")
+    @Test("counts unsettled transfers, live ledger rows and open worker operations; settled ones are left out")
     func countsPendingActivity() async throws {
         let world = TransferStateTestWorld()
         try await world.setup()
@@ -16,10 +17,11 @@ struct PendingCoinageActivityCounterTests {
 
         try await seedTransfers(in: world)
         try await seedLedgerRows(in: CoinageCoreDataLedger(storageFacade: world.facade))
+        try await seedWorkerOperations(on: world.facade)
 
         let activity = try await counter.countPendingActivity()
 
-        #expect(activity == PendingCoinageActivity(receiving: 3, operations: 3))
+        #expect(activity == PendingCoinageActivity(receiving: 3, txOperations: 3, workerOperations: 2))
     }
 
     @Test("an empty store has nothing pending")
@@ -35,7 +37,7 @@ struct PendingCoinageActivityCounterTests {
 
 private extension PendingCoinageActivityCounterTests {
     /// Counted: detecting, claiming, claimed. Left out: claimed final, failed, and outgoing sends, whose
-    /// ledger rows are registered with the message and counted as operations.
+    /// ledger rows are registered with the message and counted as txOperations.
     func seedTransfers(in world: TransferStateTestWorld) async throws {
         _ = try await world.saveTransfer(.outgoing)
         _ = try await world.saveTransfer(.incoming)
@@ -73,6 +75,15 @@ private extension PendingCoinageActivityCounterTests {
         ) { _, _ in }
 
         _ = try await ledger.durable.register([registration(domain: .coinageInstallation, seed: 9)]) { _, _ in }
+    }
+
+    /// Two operations stay open; a third was ended, which deletes its record.
+    func seedWorkerOperations(on facade: StorageFacadeProtocol) async throws {
+        let store = CoreDataProductOperationStore(storageFacade: facade)
+        for id: UInt32 in [1, 2, 3] {
+            try await store.save(ProductOperationRecord(productId: "getcash", id: id, label: nil, startedAt: Date()))
+        }
+        try await store.delete(productId: "getcash", id: 3)
     }
 
     func registration(domain: TxDomainId, seed: UInt8) -> DurableTxRegistration {

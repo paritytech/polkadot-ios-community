@@ -47,7 +47,7 @@ extension DeviceTransferRequestInteractor: DeviceTransferRequestInteractorInputP
                 activity = try await activityCounter.countPendingActivity()
             } catch {
                 logger.error("Pending coinage activity can't be counted: \(error)")
-                activity = PendingCoinageActivity(receiving: 0, operations: 0)
+                activity = PendingCoinageActivity(receiving: 0, txOperations: 0, workerOperations: 0)
             }
             self?.presenter?.didReceive(pendingActivity: activity)
         }
