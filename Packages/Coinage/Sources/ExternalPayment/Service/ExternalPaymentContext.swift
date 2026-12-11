@@ -40,8 +40,7 @@ actor ExternalPaymentContext {
         }
     }
 
-    /// Cancels the running payment, waits for it to unwind and drops the queue. Nothing restarts on its
-    /// own: the next observation schedules every non-terminal payment again.
+    /// Nothing restarts on its own: the next observation schedules every non-terminal payment again.
     func cancelAll() async {
         pendingTasks.removeAll()
         let task = currentTask

@@ -34,8 +34,7 @@ public protocol ExternalPaymentServicing {
 
     func setup(with context: DenominationBreakdownContext)
 
-    /// Stops picking up payments and cancels the running one until the next `setup`, which resumes it
-    /// from its last persisted stage.
+    /// A cancelled run resumes from its last persisted stage on the next `setup`.
     func throttle() async
 }
 

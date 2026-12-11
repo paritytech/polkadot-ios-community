@@ -12,9 +12,9 @@ import Foundation
 /// 4. Loop back to step 1.
 ///
 /// Each transition is persisted before continuing,
-/// so the machine is crash-safe: a restart resumes from the last persisted state. A cancelled run has
-/// no last word either: states answer cancellation with a verdict like any other error, and persisting
-/// it would turn a stop into a failure, so the memo is saved only while the task is still wanted.
+/// so the machine is crash-safe: a restart resumes from the last persisted state. A cancelled run has no
+/// last word: states answer cancellation with a verdict like any other error, and saving it would turn a
+/// stop into a failure.
 public struct StateMachine<Factory, Persistent> {
     public let initialState: AnyStateMachineState<Factory, Persistent>
     public let factory: Factory

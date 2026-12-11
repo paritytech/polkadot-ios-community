@@ -4,9 +4,7 @@ import Foundation
 import Testing
 @testable import polkadot_app
 
-/// The device-transfer warning reads one count over three tables: incoming transfers not settled yet, live rows
-/// of the coinage ledger and worker operations products hold open. Settled rows, rows of another domain and
-/// ended operations must not hold it back.
+/// Settled rows, rows of another domain and ended operations must not hold a transfer back.
 @Suite("Pending coinage activity counter")
 struct PendingCoinageActivityCounterTests {
     @Test("counts unsettled transfers, live ledger rows and open worker operations; settled ones are left out")
@@ -36,8 +34,7 @@ struct PendingCoinageActivityCounterTests {
 }
 
 private extension PendingCoinageActivityCounterTests {
-    /// Counted: detecting, claiming, claimed. Left out: claimed final, failed, and outgoing sends, whose
-    /// ledger rows are registered with the message and counted as txOperations.
+    /// Outgoing sends are left out on purpose: their ledger rows are counted as txOperations.
     func seedTransfers(in world: TransferStateTestWorld) async throws {
         _ = try await world.saveTransfer(.outgoing)
         _ = try await world.saveTransfer(.incoming)
@@ -55,8 +52,6 @@ private extension PendingCoinageActivityCounterTests {
         try await world.store.updateIncoming(messageId: failedIn.messageId, state: .init(status: .failed))
     }
 
-    /// Live: pending, pendingSuccess, pendingSubmission. Left out: finalizedSuccess, failure, and a live row
-    /// of the installation domain.
     func seedLedgerRows(in ledger: CoinageCoreDataLedger) async throws {
         let coinageIds = try await ledger.durable.register(
             (1 ... 4).map { registration(domain: .coinage, seed: UInt8($0)) }

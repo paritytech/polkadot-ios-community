@@ -14,8 +14,7 @@ public protocol CoinageBackupRecoveryServicing: Sendable {
     /// not completed.
     func start() async
 
-    /// Cancels the launch pass `start()` kicked off and returns once it has unwound; the next `start()`
-    /// runs a pass again. A cancelled pass publishes no completion.
+    /// Waits for the pass to unwind; a cut-short pass publishes no completion, so the next `start()` runs again.
     func stop() async
 
     /// Another look, `deepSearchBatchCount` batches past every previous installation's cursor.

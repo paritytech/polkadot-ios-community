@@ -41,8 +41,7 @@ public protocol CoinageServicing: Actor {
     /// - Throws: Errors from context loading
     func setup(with asset: AssetProtocol) async throws
 
-    /// Stops everything `setup(with:)` started: presence and location sync, payment processing, recycling and
-    /// the recovery pass. Nothing coinage writes or submits afterwards; the next `setup(with:)` resumes it all.
+    /// Nothing coinage writes or submits afterwards; the next `setup(with:)` resumes everything.
     func throttle() async
 
     /// Load vouchers for a given amount, signed by the wallet that holds the external asset.

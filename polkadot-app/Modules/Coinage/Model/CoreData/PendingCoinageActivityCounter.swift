@@ -9,8 +9,7 @@ struct PendingCoinageActivity: Equatable, Sendable {
     /// Incoming transfers not settled yet. A claim this phone starts after the count mints into an
     /// installation the new phone's rescan may already have passed, so the ledger alone can't vouch for them.
     let receiving: Int
-    /// Live rows of the durability ledger: sends, reclaims, claims, recycles, splits and unloads in flight
-    /// or waiting to be built.
+    /// Includes rows waiting to be built: their inputs are locked and only this phone will ever build them.
     let txOperations: Int
     /// Keep-alive operations products hold open (GetCash across a top-up or withdrawal): the product side of a
     /// payment has no ledger row until its first submission, and its records never travel.

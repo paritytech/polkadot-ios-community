@@ -3,8 +3,7 @@ import os
 import Testing
 @testable import StateMachine
 
-/// A persisted memo is the machine's only word to the outside, so what gets saved under cancellation
-/// decides whether a stop is resumable or a permanent verdict.
+/// What gets saved under cancellation decides whether a stop is resumable or a permanent verdict.
 struct StateMachineExecutorTests {
     @Test("every transition's memo is persisted until the terminal state")
     func persistsEachTransition() async throws {
@@ -38,8 +37,7 @@ struct StateMachineExecutorTests {
     }
 }
 
-/// Counts down to terminal; with `waitsForCancellation` the transition parks until the task is cancelled
-/// and then answers with a terminal state, the way a payment state answers any error with a verdict.
+/// Answers cancellation with a terminal state, the way a payment state answers any error with a verdict.
 private struct Step: StateMachineState {
     typealias StateFactory = Void
     typealias PersistentValue = Int

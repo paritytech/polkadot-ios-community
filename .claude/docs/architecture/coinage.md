@@ -13,7 +13,7 @@ Coinage is the payment primitive for the Polkadot app — managing digital coins
 - **Coinage** (`Modules/Coinage/`) — UI for coinage operations
 
 ### Services (in ServiceCoordinator)
-- `coinageService` — coinage state management; `setup(with:)` starts sync, payments, recycling and recovery, `throttle()` stops them all (`ServiceCoordinator.stopAll`: device-transfer start, last lease released) and a later `setup(with:)` resumes
+- `coinageService` — coinage state management;
 - `coinageBackupSyncService` — the wallet's "balance restored" card: visibility from the installation rows, spinner from `BackupProgress`
 
 ## Coin Model
