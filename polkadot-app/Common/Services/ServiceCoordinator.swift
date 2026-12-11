@@ -36,6 +36,7 @@ protocol ServiceCoordinatorProtocol: DashboardServicesCoordinating {
     var chainStatusProvider: ChainStatusProviding { get }
     var truapiRuntimeProvider: TrUAPIHostRuntimeProviding { get }
     var durabilityRenewal: StatementDurabilityRenewing { get }
+    var deviceTransferRequestListener: DeviceTransferRequestListening { get }
     var chatRequestCancelService: ChatRequestCancelServicing { get }
 }
 
@@ -65,6 +66,8 @@ final class ServiceCoordinator {
     let durabilityRenewal: StatementDurabilityRenewing
     let turnService: TURNCredentialsProviding
     let deviceSyncService: DeviceSyncServicing
+    let activeInstallationService: ActiveInstallationServicing
+    let deviceTransferRequestListener: DeviceTransferRequestListening
     let networkStatusService: NetworkStatusProviding
     let chainStatusProvider: ChainStatusProviding
     let truapiRuntimeProvider: TrUAPIHostRuntimeProviding
@@ -107,6 +110,8 @@ final class ServiceCoordinator {
         paymentsSupport: PaymentsSupport,
         turnService: TURNCredentialsProviding,
         deviceSyncService: DeviceSyncServicing,
+        activeInstallationService: ActiveInstallationServicing,
+        deviceTransferRequestListener: DeviceTransferRequestListening,
         networkStatusService: NetworkStatusProviding,
         chainStatusProvider: ChainStatusProviding,
         truapiRuntimeProvider: TrUAPIHostRuntimeProviding,
@@ -135,6 +140,8 @@ final class ServiceCoordinator {
         self.statementRenewalLoop = statementRenewalLoop
         self.durabilityRenewal = durabilityRenewal
         self.deviceSyncService = deviceSyncService
+        self.activeInstallationService = activeInstallationService
+        self.deviceTransferRequestListener = deviceTransferRequestListener
         self.networkStatusService = networkStatusService
         self.chainStatusProvider = chainStatusProvider
         self.truapiRuntimeProvider = truapiRuntimeProvider
@@ -339,6 +346,8 @@ extension ServiceCoordinator {
             logger: logger
         )
 
+        let activeInstallationService = createActiveInstallationService(logger: logger)
+
         return ServiceCoordinator(
             chatCoordinator: chatCoordinator,
             polkadotHandshakeService: PolkadotHandshakeService(
@@ -370,6 +379,11 @@ extension ServiceCoordinator {
             paymentsSupport: paymentsSupport,
             turnService: turnService,
             deviceSyncService: deviceSyncService,
+            activeInstallationService: activeInstallationService,
+            deviceTransferRequestListener: createDeviceTransferRequestListener(
+                installationObserver: activeInstallationService,
+                logger: logger
+            ),
             networkStatusService: networkStatusService,
             chainStatusProvider: chainStatusProvider,
             truapiRuntimeProvider: truapiRuntimeProvider,

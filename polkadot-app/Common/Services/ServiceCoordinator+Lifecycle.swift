@@ -8,6 +8,8 @@ protocol DashboardServicesCoordinating: AnyObject {
     /// Leaves the durable engine running for an ongoing background run.
     @MainActor func stopInteractive()
 
+    /// Also throttles coinage: the device transfer that follows a reset reads coin and voucher rows nothing
+    /// may write meanwhile, and no transaction may start that only this installation could finish.
     @MainActor func stopAll()
 }
 
@@ -44,6 +46,7 @@ extension ServiceCoordinator {
             await chainStatusProvider.start()
             await signInHostCoordinator.setup()
             await setupDeviceSyncService()
+            await setupDeviceTransferServices()
 
             guard await startDurability() else { return }
 
@@ -57,9 +60,35 @@ extension ServiceCoordinator {
     func stopInteractive() {
         guard let interactiveStart else { return }
 
-        interactiveStart.cancel()
-        self.interactiveStart = nil
+        cancelInteractiveStart(interactiveStart)
+        throttleSynchronousServices()
+        Task { await throttleAsyncServices() }
+    }
 
+    /// One task per call: the interactive services settle before coinage, so nothing it throttles is still
+    /// being driven. Runs even without an interactive start, since a headless boot can be reset too.
+    @MainActor
+    func stopAll() {
+        interactiveStart.map(cancelInteractiveStart)
+        throttleSynchronousServices()
+        durableTransactionEngine.txService.stop()
+
+        Task {
+            await throttleAsyncServices()
+            await coinageService.throttle()
+        }
+    }
+}
+
+private extension ServiceCoordinator {
+    @MainActor
+    func cancelInteractiveStart(_ start: Task<Void, Never>) {
+        start.cancel()
+        interactiveStart = nil
+    }
+
+    @MainActor
+    func throttleSynchronousServices() {
         chatCoordinator.throttle()
         chatRequestCoordinator.throttle()
         attachmentUploadService.throttle()
@@ -68,23 +97,17 @@ extension ServiceCoordinator {
         statementRenewalLoop.throttle()
 
         messageExpansionService.stop()
-
-        Task {
-            await deviceSyncService.throttle()
-            await coinageTransferMonitor.throttle()
-            await w3sPaymentTracking.throttle()
-            await signInHostCoordinator.throttle()
-        }
     }
 
-    @MainActor
-    func stopAll() {
-        stopInteractive()
-        durableTransactionEngine.txService.stop()
+    func throttleAsyncServices() async {
+        await deviceSyncService.throttle()
+        await deviceTransferRequestListener.throttle()
+        await activeInstallationService.throttle()
+        await coinageTransferMonitor.throttle()
+        await w3sPaymentTracking.throttle()
+        await signInHostCoordinator.throttle()
     }
-}
 
-private extension ServiceCoordinator {
     func runDurabilityStart() async -> Bool {
         let chainRegistry = ChainRegistryFacade.sharedRegistry
         let mainAssetId = AppConfig.Assets.mainAsset
