@@ -5829,6 +5829,13 @@
     return getAsyncProvider((onReady) => {
       const [socket, onConnected] = getWebsocket();
       logger?.({ type: SocketEvents.CONNECTING, url: socket.url });
+      const closeSocket = () => {
+        try {
+          socket.addEventListener("error", noop2, { once: true });
+          socket.close();
+        } catch {
+        }
+      };
       let suicide = () => {
         suicide = noop2;
         cleanup();
@@ -5846,6 +5853,7 @@
             type: WsEvent.ERROR,
             event: { type: "timeout" }
           });
+          closeSocket();
         }, time);
       };
       const stopTimeout = () => {
@@ -5872,11 +5880,7 @@
       const disconnect = () => {
         logType(SocketEvents.DISCONNECT);
         cleanup();
-        try {
-          socket.addEventListener("error", noop2, { once: true });
-          socket.close();
-        } catch {
-        }
+        closeSocket();
       };
       const onOpen = () => {
         logType(SocketEvents.CONNECTED);
