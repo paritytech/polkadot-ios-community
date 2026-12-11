@@ -192,6 +192,22 @@ struct DeviceTransferCoordinatorTests {
         #expect(await terminalState(of: coordinator.states) == .failed(.cancelled))
         #expect(publisher.cancelledRequestIds == ["request"])
     }
+
+    @Test("Activating without the old phone withdraws the request before the finalizer hands over")
+    func activationWithdrawsThenFinalizes() async throws {
+        runs.script = RunScript(events: [], waitsForCancel: true)
+        let publisher = RecordingPublisher(requests: [request])
+        let finalizer = RecordingFinalizer()
+        let coordinator = makeReceiver(publisher: publisher, finalizer: finalizer)
+
+        await coordinator.start(configuration: configuration())
+        await runs.waitUntilRunning()
+        try await coordinator.activateWithoutTransfer()
+
+        #expect(publisher.cancelledRequestIds == ["request"])
+        #expect(finalizer.activations == 1)
+        #expect(finalizer.requests.isEmpty)
+    }
 }
 
 private extension DeviceTransferCoordinatorTests {
@@ -425,11 +441,17 @@ private final class RecordingPublisher: DeviceTransferRequestPublishing, @unchec
 private final class RecordingFinalizer: DeviceTransferFinalizing, @unchecked Sendable {
     private let lock = NSLock()
     private var _requests: [String] = []
+    private var _activations = 0
 
     var requests: [String] { lock.withLock { _requests } }
+    var activations: Int { lock.withLock { _activations } }
 
     func finalize(after request: DeviceTransferRequest) async throws {
         lock.withLock { _requests.append(request.requestId) }
+    }
+
+    func activateWithoutTransfer() async throws {
+        lock.withLock { _activations += 1 }
     }
 }
 

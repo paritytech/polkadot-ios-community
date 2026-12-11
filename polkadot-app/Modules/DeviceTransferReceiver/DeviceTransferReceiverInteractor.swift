@@ -3,7 +3,6 @@ import IssueMonitoring
 
 struct DeviceTransferReceiverModuleSettings {
     var clock: any Clock<Duration> = ContinuousClock()
-    var publishRetry = ActiveInstallationPublishRetry()
     var setupDiagnostic: IssueDiagnostic = NoopIssueDiagnostic()
 }
 
@@ -68,17 +67,14 @@ extension DeviceTransferReceiverInteractor: DeviceTransferReceiverInteractorInpu
         Task { await services.coordinator.cancel() }
     }
 
-    /// Withdraws a pending request first, so the old phone isn't asked after it was replaced.
     func activateWithoutTransfer() {
         guard let services = makeServicesIfNeeded() else {
             presenter?.didFailActivation()
             return
         }
-        Task { [weak self, logger, publishRetry = settings.publishRetry] in
-            await services.coordinator.cancel()
-
+        Task { [weak self, logger] in
             do {
-                try await services.installationService.publishSelf(retry: publishRetry)
+                try await services.coordinator.activateWithoutTransfer()
                 self?.presenter?.didActivateWithoutTransfer()
             } catch {
                 logger.error("Activation without transfer failed: \(error)")

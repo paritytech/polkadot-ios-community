@@ -12,7 +12,7 @@ struct DeviceTransferReceiverModuleTests {
     private let coordinator = ScriptedReceiverCoordinator()
     private let view = ReceiverViewSpy()
     private let observer = ReceiverRootObserverSpy()
-    private let installationService = PublishRecordingInstallationService()
+    private let installationService = IdleInstallationService()
     private let clock = ManualClock()
     private let screenSleep = ScreenSleepSpy()
 
@@ -108,14 +108,13 @@ struct DeviceTransferReceiverModuleTests {
         #expect(view.confirmationCount == 1)
         presenter.confirmActivation()
 
-        await coordinator.waitForCancel()
-        await installationService.waitForPublish()
+        await coordinator.waitForActivation()
         await observer.waitForSettle()
     }
 
-    @Test("A failed activation is retried, then reported in an alert, and the screen stays")
-    func failedActivationRetriesThenAlerts() async {
-        installationService.failsPublishing = true
+    @Test("A failed activation is reported in an alert, and the screen stays")
+    func failedActivationAlerts() async {
+        coordinator.failsActivation = true
         let presenter = makeModule()
         presenter.setup()
         await coordinator.waitForSubscription()
@@ -125,7 +124,7 @@ struct DeviceTransferReceiverModuleTests {
         presenter.confirmActivation()
         await view.waitForAlert()
 
-        #expect(installationService.publishCount == 3)
+        #expect(coordinator.activationCount == 1)
         #expect(view.alertMessages == [String(localized: .deviceTransferActivationFailed)])
         #expect(observer.settledCount == 0)
     }
@@ -179,10 +178,7 @@ private extension DeviceTransferReceiverModuleTests {
             ),
             statusStore: FixedInstallationStatusStore(status: saved),
             screenSleep: screenSleep,
-            settings: DeviceTransferReceiverModuleSettings(
-                clock: clock,
-                publishRetry: ActiveInstallationPublishRetry(attempts: 3, delay: .zero)
-            ),
+            settings: DeviceTransferReceiverModuleSettings(clock: clock),
             logger: MockLogger()
         )
         let presenter = DeviceTransferReceiverPresenter(
@@ -199,12 +195,12 @@ private final class ScriptedReceiverServicesFactory: DeviceTransferReceiverServi
     struct BuildError: Error {}
 
     private let coordinator: ScriptedReceiverCoordinator
-    private let installationService: PublishRecordingInstallationService
+    private let installationService: IdleInstallationService
     private var failures: Int
 
     init(
         coordinator: ScriptedReceiverCoordinator,
-        installationService: PublishRecordingInstallationService,
+        installationService: IdleInstallationService,
         failures: Int
     ) {
         self.coordinator = coordinator
@@ -240,6 +236,10 @@ private final class ScriptedReceiverCoordinator: DeviceTransferReceiverCoordinat
     private let subscriptions = DeviceSyncTestEventRecorder<Void>()
     private let starts = DeviceSyncTestEventRecorder<Void>()
     private let cancels = DeviceSyncTestEventRecorder<Void>()
+    private let activations = DeviceSyncTestEventRecorder<Void>()
+    var failsActivation = false
+
+    var activationCount: Int { activations.snapshot.count }
 
     var states: AnyAsyncSequence<DeviceTransferState> {
         get async {
@@ -254,6 +254,13 @@ private final class ScriptedReceiverCoordinator: DeviceTransferReceiverCoordinat
 
     func cancel() async {
         cancels.record(())
+    }
+
+    func activateWithoutTransfer() async throws {
+        activations.record(())
+        if failsActivation {
+            throw URLError(.notConnectedToInternet)
+        }
     }
 
     func send(_ state: DeviceTransferState) {
@@ -271,31 +278,21 @@ private final class ScriptedReceiverCoordinator: DeviceTransferReceiverCoordinat
     func waitForCancel() async {
         _ = await cancels.waitForCount(1)
     }
+
+    func waitForActivation() async {
+        _ = await activations.waitForCount(1)
+    }
 }
 
-private final class PublishRecordingInstallationService: ActiveInstallationServicing, @unchecked Sendable {
-    private let publishes = DeviceSyncTestEventRecorder<Void>()
-    var failsPublishing = false
-
-    var publishCount: Int { publishes.snapshot.count }
-
+/// Publishing moved behind the coordinator; the module never reaches this service directly any more.
+private final class IdleInstallationService: ActiveInstallationServicing, @unchecked Sendable {
     var statusStream: AnyAsyncSequence<InstallationStatus> {
         AsyncStream { $0.finish() }.eraseToAnyAsyncSequence()
     }
 
     func setup(configuration _: ActiveInstallationConfiguration) async {}
     func throttle() async {}
-
-    func publishSelf() async throws {
-        publishes.record(())
-        if failsPublishing {
-            throw URLError(.notConnectedToInternet)
-        }
-    }
-
-    func waitForPublish() async {
-        _ = await publishes.waitForCount(1)
-    }
+    func publishSelf() async throws {}
 }
 
 private struct FixedInstallationStatusStore: InstallationStatusStoring {

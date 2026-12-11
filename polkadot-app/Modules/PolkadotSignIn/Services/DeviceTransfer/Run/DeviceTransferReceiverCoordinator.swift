@@ -4,6 +4,9 @@ import StructuredConcurrency
 
 protocol DeviceTransferFinalizing: Sendable {
     func finalize(after request: DeviceTransferRequest) async throws
+    /// Same hand-over without a run: publish this record, read the other installations' coinage again from
+    /// index 0 and drop transfer leftovers.
+    func activateWithoutTransfer() async throws
 }
 
 protocol DeviceTransferReceiverCoordinating: Sendable {
@@ -11,6 +14,8 @@ protocol DeviceTransferReceiverCoordinating: Sendable {
 
     func start(configuration: DeviceTransferDiscoveryConfiguration) async
     func cancel() async
+    /// Withdraws a pending request first, so the old phone isn't asked after it was replaced.
+    func activateWithoutTransfer() async throws
 }
 
 enum DeviceTransferReceiverError: Error {
@@ -77,6 +82,11 @@ extension DeviceTransferReceiverCoordinator: DeviceTransferReceiverCoordinating 
         } catch {
             logger.error("Device transfer request cancel failed: \(error)")
         }
+    }
+
+    func activateWithoutTransfer() async throws {
+        await cancel()
+        try await finalizer.activateWithoutTransfer()
     }
 }
 

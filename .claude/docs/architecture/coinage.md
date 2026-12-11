@@ -72,8 +72,8 @@ every installation known (`CDCoinageInstallation.isUserConfirmedCompletion`, `ma
 wallet card is shown while any previous installation has `initialScanCompleted && !isUserConfirmedCompletion`
 (`CoinageBackupSyncService` watches the rows through `subscribeSnapshot`), so a running or failed deep search
 never hides an offered balance; progress only drives the card's "Update" spinner. An installation recorded
-after a confirmation is unconfirmed by default, so it is shown again. A received device transfer resets every previous installation's scan (`resetScans()`: cursors 0, unconfirmed) at
-finalize, so the launch pass that follows activation reads it again from index 0 — its last claims may have
+after a confirmation is unconfirmed by default, so it is shown again. Becoming active, after a received device transfer or by activating without the old phone, resets every previous
+installation's scan (`resetScans()`: cursors 0, unconfirmed) in `DeviceTransferFinalizer`, so the launch pass that follows activation reads it again from index 0 — its last claims may have
 finalized after an earlier scan closed the cursor. On the old phone, Transfer counts unsettled incoming
 transfers, live coinage rows of the durability ledger and open product worker operations, and warns before continuing. A scan that could not read the chain ends the phase as `.failed`: no balance is
 offered for acceptance, the app's recovery state is `failed`, and the next launch scans again. Recovered
