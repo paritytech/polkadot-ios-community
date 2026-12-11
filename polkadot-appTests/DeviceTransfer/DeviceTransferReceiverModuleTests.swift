@@ -284,7 +284,6 @@ private final class ScriptedReceiverCoordinator: DeviceTransferReceiverCoordinat
     }
 }
 
-/// Publishing moved behind the coordinator; the module never reaches this service directly any more.
 private final class IdleInstallationService: ActiveInstallationServicing, @unchecked Sendable {
     var statusStream: AnyAsyncSequence<InstallationStatus> {
         AsyncStream { $0.finish() }.eraseToAnyAsyncSequence()

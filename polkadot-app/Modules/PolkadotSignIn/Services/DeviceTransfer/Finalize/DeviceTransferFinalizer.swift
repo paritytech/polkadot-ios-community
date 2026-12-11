@@ -7,8 +7,7 @@ struct DeviceTransferFinalizerSettings {
     var publishFailureDiagnostic: IssueDiagnostic = NoopIssueDiagnostic()
 }
 
-/// Hands the active status to this phone once the run has applied the data and imported the device key, and
-/// when the user activates without the old phone.
+/// Hands the active status to this phone once the run has applied the data and imported the device key.
 /// The push token needs no step here: chat starts after finalize, and transferred contacts have no last own token,
 /// so `ChatPushService` sends this phone's token to each of them.
 final class DeviceTransferFinalizer: @unchecked Sendable {

@@ -4,8 +4,6 @@ import StructuredConcurrency
 
 protocol DeviceTransferFinalizing: Sendable {
     func finalize(after request: DeviceTransferRequest) async throws
-    /// Same hand-over without a run: publish this record, read the other installations' coinage again from
-    /// index 0 and drop transfer leftovers.
     func activateWithoutTransfer() async throws
 }
 
