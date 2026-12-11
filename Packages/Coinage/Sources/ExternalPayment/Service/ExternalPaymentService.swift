@@ -145,6 +145,12 @@ final class ExternalPaymentService: ExternalPaymentServicing, @unchecked Sendabl
     func setup(with context: DenominationBreakdownContext) {
         startObservation(with: context)
     }
+
+    func throttle() async {
+        observeTask?.cancel()
+        observeTask = nil
+        await context.cancelAll()
+    }
 }
 
 // MARK: - Processing

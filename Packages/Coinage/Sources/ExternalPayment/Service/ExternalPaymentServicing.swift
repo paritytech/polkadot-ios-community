@@ -33,6 +33,10 @@ public protocol ExternalPaymentServicing {
     ) -> AnyAsyncSequence<ExternalPaymentStatus>
 
     func setup(with context: DenominationBreakdownContext)
+
+    /// Stops picking up payments and cancels the running one until the next `setup`, which resumes it
+    /// from its last persisted stage.
+    func throttle() async
 }
 
 public enum ExternalPaymentStatus: Sendable, Equatable {

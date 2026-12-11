@@ -26,4 +26,7 @@ public protocol IncomingPaymentServicing: Sendable {
     /// mirroring
     /// `ExternalPaymentServicing`.
     func setup(with denomination: DenominationBreakdownContext)
+
+    /// Cancels the setup subscription and every in-flight claim; records stay active for the next `setup`.
+    func throttle()
 }
