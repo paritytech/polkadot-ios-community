@@ -30,7 +30,7 @@ extension DeviceTransferRequestPresenter: DeviceTransferRequestPresenterProtocol
 
     func transfer() {
         guard !isAnswered else { return }
-        interactor.countPendingPayments()
+        interactor.countPendingActivity()
     }
 
     func decline() {
@@ -56,14 +56,14 @@ extension DeviceTransferRequestPresenter: DeviceTransferRequestInteractorOutputP
         }
     }
 
-    func didReceive(pendingPayments: PendingPayments) {
+    func didReceive(pendingActivity: PendingCoinageActivity) {
         guard !isAnswered else { return }
-        guard !pendingPayments.isEmpty else {
+        guard !pendingActivity.isEmpty else {
             confirmTransfer()
             return
         }
 
-        wireframe.warnPendingPayments(
+        wireframe.warnPendingActivity(
             from: view,
             onTransferAnyway: { [weak self] in self?.confirmTransfer() },
             onDecline: { [weak self] in self?.decline() }

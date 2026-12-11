@@ -143,8 +143,8 @@ public extension DeviceTransferConfirmationViewLayout.ViewModel {
         )
     }
 
-    /// Only this phone can finish payments it's still claiming or minting.
-    static var pendingPayments: Self {
+    /// Only this phone can finish payments it's still claiming and coin operations it has in flight.
+    static var pendingActivity: Self {
         Self(
             title: String(localized: .deviceTransferPendingTitle),
             message: String(localized: .deviceTransferPendingBody),

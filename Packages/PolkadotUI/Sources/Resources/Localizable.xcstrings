@@ -1011,7 +1011,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Some payments are still being sent or claimed. If you transfer now, they may be lost. Check your chats to track their statuses."
+            "value" : "Some payments or coin operations are still in progress. If you transfer now, they may be lost. Check your chats and balance to track their statuses."
           }
         }
       }
@@ -1022,7 +1022,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You have pending payments"
+            "value" : "You have pending transactions"
           }
         }
       }

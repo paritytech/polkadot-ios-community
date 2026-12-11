@@ -5,19 +5,19 @@ final class DeviceTransferRequestInteractor {
 
     private let listener: DeviceTransferRequestListening
     private let servicesFactory: DeviceTransferSenderServicesMaking
-    private let paymentsCounter: PendingPaymentsCounting
+    private let activityCounter: PendingCoinageActivityCounting
     private let logger: LoggerProtocol
     private var requestTask: Task<Void, Never>?
 
     init(
         listener: DeviceTransferRequestListening,
         servicesFactory: DeviceTransferSenderServicesMaking,
-        paymentsCounter: PendingPaymentsCounting,
+        activityCounter: PendingCoinageActivityCounting,
         logger: LoggerProtocol
     ) {
         self.listener = listener
         self.servicesFactory = servicesFactory
-        self.paymentsCounter = paymentsCounter
+        self.activityCounter = activityCounter
         self.logger = logger
     }
 
@@ -40,16 +40,16 @@ extension DeviceTransferRequestInteractor: DeviceTransferRequestInteractorInputP
     }
 
     /// A count that can't be read doesn't hold the transfer back.
-    func countPendingPayments() {
-        Task { [weak self, paymentsCounter, logger] in
-            let payments: PendingPayments
+    func countPendingActivity() {
+        Task { [weak self, activityCounter, logger] in
+            let activity: PendingCoinageActivity
             do {
-                payments = try await paymentsCounter.countPendingPayments()
+                activity = try await activityCounter.countPendingActivity()
             } catch {
-                logger.error("Pending payments can't be counted: \(error)")
-                payments = PendingPayments(receiving: 0, sending: 0)
+                logger.error("Pending coinage activity can't be counted: \(error)")
+                activity = PendingCoinageActivity(receiving: 0, operations: 0)
             }
-            self?.presenter?.didReceive(pendingPayments: payments)
+            self?.presenter?.didReceive(pendingActivity: activity)
         }
     }
 
