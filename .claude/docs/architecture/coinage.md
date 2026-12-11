@@ -74,8 +74,8 @@ wallet card is shown while any previous installation has `initialScanCompleted &
 never hides an offered balance; progress only drives the card's "Update" spinner. An installation recorded
 after a confirmation is unconfirmed by default, so it is shown again. A received device transfer resets every previous installation's scan (`resetScans()`: cursors 0, unconfirmed) at
 finalize, so the launch pass that follows activation reads it again from index 0 — its last claims may have
-finalized after an earlier scan closed the cursor. On the old phone, Transfer counts the local transfers a fork
-can still undo (every non-terminal row except `sentFinalized`) and warns before continuing. A scan that could not read the chain ends the phase as `.failed`: no balance is
+finalized after an earlier scan closed the cursor. On the old phone, Transfer counts unsettled incoming
+transfers and live coinage rows of the durability ledger and warns before continuing. A scan that could not read the chain ends the phase as `.failed`: no balance is
 offered for acceptance, the app's recovery state is `failed`, and the next launch scans again. Recovered
 coins keep their absolute index; rows the store already holds are never overwritten. The contract address comes from remote config `account_data_store_config`.
 
